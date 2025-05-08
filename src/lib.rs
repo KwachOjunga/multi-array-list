@@ -1,5 +1,3 @@
-#![allow(unsafe_op_in_unsafe_fn)]
-
 use std::alloc::{self, Layout};
 use std::marker::PhantomData;
 use std::mem::ManuallyDrop;
@@ -67,7 +65,7 @@ where
         let value = ManuallyDrop::new(value);
 
         if len == self.capacity() {
-            unsafe { self.grow_one() }
+            self.grow_one();
         }
 
         unsafe {
@@ -130,7 +128,7 @@ where
         Some(v)
     }
 
-    unsafe fn grow_one(&mut self) {
+    fn grow_one(&mut self) {
         let old_cap = self.capacity();
         let new_cap = old_cap + 1;
 
@@ -149,13 +147,15 @@ where
             let old_array_size = element_size * old_cap;
             let new_array_size = element_size * new_cap;
 
-            let ptr = self.elems.offset(idx as isize);
-            if old_cap == 0 {
-                let layout = Layout::from_size_align_unchecked(new_array_size, align);
-                *ptr = alloc::alloc(layout);
-            } else {
-                let layout = Layout::from_size_align_unchecked(old_array_size, align);
-                *ptr = alloc::realloc(*ptr, layout, new_array_size);
+            unsafe {
+                let ptr = self.elems.offset(idx as isize);
+                if old_cap == 0 {
+                    let layout = Layout::from_size_align_unchecked(new_array_size, align);
+                    *ptr = alloc::alloc(layout);
+                } else {
+                    let layout = Layout::from_size_align_unchecked(old_array_size, align);
+                    *ptr = alloc::realloc(*ptr, layout, new_array_size);
+                }
             }
         }
 
