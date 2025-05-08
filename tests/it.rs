@@ -114,3 +114,61 @@ fn nested() {
     let pizza = order.pop();
     assert!(pizza.is_some());
 }
+
+#[test]
+fn items() {
+    #[derive(Facet, Clone, PartialEq, Eq, Debug)]
+    struct Point {
+        x: i32,
+        y: i32,
+        cost: Vec<u32>,
+    }
+
+    let mut points = MultiArray::<Point>::new();
+    assert_eq!(0, points.len());
+
+    let mut cost = vec![17];
+    points.push(Point {
+        x: 1,
+        y: 0,
+        cost: cost.clone(),
+    });
+
+    cost.push(18);
+    points.push(Point {
+        x: 2,
+        y: 0,
+        cost: cost.clone(),
+    });
+
+    cost.push(19);
+    points.push(Point {
+        x: 3,
+        y: 0,
+        cost: cost.clone(),
+    });
+
+    cost.push(20);
+    points.push(Point {
+        x: 4,
+        y: 0,
+        cost: cost.clone(),
+    });
+    assert_eq!(4, points.len());
+
+    let point_x = points.items("x");
+    for (xval, exp) in point_x.zip(1..) {
+        assert_eq!(exp, *xval);
+        assert!(exp <= 4);
+    }
+
+    let point_x = points.items::<Vec<u32>>("cost");
+
+    let start = 17;
+    for (idx, cost) in point_x.enumerate() {
+        assert_eq!(idx+1, cost.len());
+        for (&c, exp) in cost.iter().zip(start..) {
+            assert_eq!(exp, c);
+        }
+    }
+}

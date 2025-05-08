@@ -1,6 +1,6 @@
 use std::alloc::{self, Layout};
 use std::marker::PhantomData;
-use std::mem::ManuallyDrop;
+use std::mem::{self, ManuallyDrop};
 use std::ptr;
 use std::slice;
 
@@ -133,6 +133,39 @@ where
         Some(v)
     }
 
+
+    /// Get an iterator of values for a specified field.
+    ///
+    /// ## Panics
+    ///
+    /// * Panics when the requested field does not exit.
+    /// * Panics when the requested type does not match the found field.
+    pub fn items<'a, V>(&'a self, name: &'static str) -> Slice<'a, V>  where V: Facet<'static> {
+        let fields = Self::fields();
+        for (idx, field) in fields.iter().enumerate() {
+            if field.name == name {
+                let typeid = field.shape().id;
+                assert_eq!(V::SHAPE.id, typeid, "wrong type requested");
+
+                let field_layout = sized_layout!(field.shape());
+                let elem_size = field_layout.size();
+
+                unsafe {
+                    let ptr = *self.elems.offset(idx as isize);
+                    let end = ptr.offset((self.len * elem_size) as isize);
+
+                    return Slice {
+                        ptr,
+                        end,
+                        typ: PhantomData,
+                    };
+                }
+            }
+        }
+
+        panic!("unknown item name");
+    }
+
     fn grow_one(&mut self) {
         let old_cap = self.capacity();
         let new_cap = old_cap + 1;
@@ -210,6 +243,31 @@ where
             let elemn = fields.len();
             let layout = Layout::array::<*mut u8>(elemn).unwrap();
             alloc::dealloc(self.elems as *mut u8, layout);
+        }
+    }
+}
+
+pub struct Slice<'a, V> {
+    ptr: *mut u8,
+    end: *mut u8,
+    typ: PhantomData<&'a mut V>
+}
+
+impl<'a, V> Iterator for Slice<'a, V> where V: Facet<'static> {
+    type Item = &'a V;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.ptr >= self.end {
+            return None;
+        }
+        let layout = sized_layout!(V::SHAPE);
+        let elem_size = layout.size();
+
+        unsafe {
+            let slice: &[u8] = slice::from_raw_parts(self.ptr, elem_size);
+            let val = mem::transmute_copy::<&[u8], &V>(&slice);
+            self.ptr = self.ptr.offset(elem_size as isize);
+            return Some(val);
         }
     }
 }
