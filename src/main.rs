@@ -39,7 +39,10 @@ struct Point {
 }
 
 #[derive(Debug)]
-struct MultiArray<T> {
+struct MultiArray<T>
+where
+    T: Facet<'static>,
+{
     elems: *mut *mut u8,
     cap: usize,
     len: usize,
@@ -90,9 +93,7 @@ where
         let len = self.len;
 
         if len == self.capacity() {
-            unsafe {
-                self.grow_one()
-            }
+            unsafe { self.grow_one() }
         }
 
         unsafe {
@@ -185,6 +186,63 @@ where
 
         self.cap = new_cap;
     }
+
+    unsafe fn shrink_to_fit(&mut self) {
+        let cur_cap = self.capacity();
+        let len = self.len();
+        if len == cur_cap {
+            return;
+        }
+
+        let Def::Struct(sdef) = T::SHAPE.def else {
+            panic!("can't handle non-struct")
+        };
+
+        let to_delete = cur_cap - len;
+        dbg!(to_delete);
+        for (idx, field) in sdef.fields.iter().enumerate() {
+            let shape = field.shape();
+            let ShapeLayout::Sized(field_layout) = shape.layout else {
+                panic!("Can't handle unsized fields")
+            };
+
+            let element_size = field_layout.size();
+            let align = field_layout.align();
+            let old_array_size = element_size * cur_cap;
+            let new_array_size = element_size * len;
+
+            let ptr = self.elems.offset(idx as isize);
+            let layout = Layout::from_size_align_unchecked(old_array_size, align);
+            if new_array_size == 0 {
+                alloc::dealloc(*ptr, layout);
+                *ptr = ptr::null_mut();
+            } else {
+                *ptr = alloc::realloc(*ptr, layout, new_array_size);
+            }
+        }
+
+        self.cap = len;
+    }
+}
+
+impl<T> Drop for MultiArray<T>
+where
+    T: Facet<'static>,
+{
+    fn drop(&mut self) {
+        while let Some(_elem) = self.pop() {}
+        let Def::Struct(sdef) = T::SHAPE.def else {
+            panic!("MultiArray only works for structs");
+        };
+
+        unsafe {
+            self.shrink_to_fit();
+
+            let elemn = sdef.fields.len();
+            let layout = Layout::array::<*mut u8>(elemn).unwrap();
+            alloc::dealloc(self.elems as *mut u8, layout);
+        }
+    }
 }
 
 fn main() {
@@ -202,11 +260,18 @@ fn main() {
     let point = points.pop();
     println!("{} | {:?}", point.pretty(), points);
 
+    let mut monsters = MultiArray::<Monster>::new();
+
     let m = Monster {
         anim: Animation { x: 3.1, y: 2.0 },
         kind: Kind::Wolf,
     };
-    let mut monsters = MultiArray::<Monster>::new();
+    monsters.push(m);
+
+    let m = Monster {
+        anim: Animation { x: 17.0, y: 98.0 },
+        kind: Kind::Wolf,
+    };
     monsters.push(m);
 
     let m = monsters.pop();
