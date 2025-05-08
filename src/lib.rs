@@ -2,6 +2,7 @@
 
 use std::alloc::{self, Layout};
 use std::marker::PhantomData;
+use std::mem::ManuallyDrop;
 use std::ptr;
 use std::slice;
 
@@ -62,12 +63,15 @@ where
     pub fn push(&mut self, value: T) {
         let len = self.len;
 
+        // We will consume this value, don't drop it.
+        let value = ManuallyDrop::new(value);
+
         if len == self.capacity() {
             unsafe { self.grow_one() }
         }
 
         unsafe {
-            let value = Peek::new(&value);
+            let value = Peek::new(&*value);
             let value_ptr = value.data().as_byte_ptr();
 
             let Def::Struct(sdef) = T::SHAPE.def else {
@@ -79,6 +83,7 @@ where
                 let ShapeLayout::Sized(field_layout) = field.shape().layout else {
                     panic!("sized field requied");
                 };
+
                 let offset = field.offset;
                 let size = field_layout.size();
                 dbg!(offset, size);
@@ -200,7 +205,10 @@ where
     T: Facet<'static>,
 {
     fn drop(&mut self) {
-        while let Some(_elem) = self.pop() {}
+        while let Some(elem) = self.pop() {
+            drop(elem);
+        }
+
         let Def::Struct(sdef) = T::SHAPE.def else {
             panic!("MultiArray only works for structs");
         };

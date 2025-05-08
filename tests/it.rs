@@ -18,7 +18,6 @@ fn simple_type() {
     assert_eq!(1, points.len());
     assert_eq!(Some(point), points.pop());
 
-
     assert_eq!(None, points.pop());
     assert_eq!(None, points.pop());
 }
@@ -79,4 +78,39 @@ fn monster() {
     let m = monsters.pop();
     assert_eq!(None, m);
     assert_eq!(1, monsters.capacity());
+}
+
+#[test]
+fn nested() {
+    #[derive(Facet, Clone, PartialEq, Eq, Debug)]
+    struct Pizza {
+        radius: i32,
+        toppings: Vec<Topping>,
+    }
+
+    #[derive(Facet, Clone, PartialEq, Eq, Debug)]
+    #[repr(u8)]
+    enum Topping {
+        Tomato,
+        Ham,
+        Pineapple,
+    }
+
+    let mut order = MultiArray::<Pizza>::new();
+    assert_eq!(0, order.len());
+
+    let margherita = Pizza {
+        radius: 12,
+        toppings: vec![Topping::Tomato],
+    };
+    order.push(margherita);
+
+    let hawaii = Pizza {
+        radius: 12,
+        toppings: vec![Topping::Tomato, Topping::Ham, Topping::Pineapple],
+    };
+    order.push(hawaii);
+
+    let pizza = order.pop();
+    assert!(pizza.is_some());
 }
