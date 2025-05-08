@@ -7,6 +7,15 @@ use std::slice;
 use facet::{Def, Facet, Field, PtrConst, ShapeLayout};
 use facet_reflect::{Peek, Wip};
 
+macro_rules! sized_layout {
+    ($name:expr) => {{
+        let ShapeLayout::Sized(field_layout) = $name.layout else {
+            panic!("Can't handle unsized fields")
+        };
+        field_layout
+    }}
+}
+
 #[derive(Debug)]
 pub struct MultiArray<T>
 where
@@ -27,9 +36,7 @@ where
         let fields = Self::fields();
 
         for field in fields {
-            let ShapeLayout::Sized(_) = field.shape().layout else {
-                panic!("sized field required");
-            };
+            _ = sized_layout!(field.shape());
         }
 
         // SAFETY:
@@ -83,9 +90,7 @@ where
             let elems_slice = slice::from_raw_parts_mut(self.elems, fields.len());
 
             for (idx, field) in fields.iter().enumerate() {
-                let ShapeLayout::Sized(field_layout) = field.shape().layout else {
-                    panic!("sized field required");
-                };
+                let field_layout = sized_layout!(field.shape());
 
                 let offset = field.offset;
                 let size = field_layout.size();
@@ -113,9 +118,7 @@ where
 
             for (field, elem) in fields.iter().zip(elems_slice) {
                 let shape = field.shape();
-                let ShapeLayout::Sized(field_layout) = shape.layout else {
-                    panic!("Can't handle unsized fields")
-                };
+                let field_layout = sized_layout!(field.shape());
 
                 let size = field_layout.size();
                 let field_elem = elem.offset((size * idx) as isize);
@@ -137,10 +140,7 @@ where
         let fields = Self::fields();
 
         for (idx, field) in fields.iter().enumerate() {
-            let shape = field.shape();
-            let ShapeLayout::Sized(field_layout) = shape.layout else {
-                panic!("Can't handle unsized fields")
-            };
+            let field_layout = sized_layout!(field.shape());
 
             let element_size = field_layout.size();
             let align = field_layout.align();
@@ -171,10 +171,7 @@ where
 
         unsafe {
             for (idx, field) in Self::fields().iter().enumerate() {
-                let shape = field.shape();
-                let ShapeLayout::Sized(field_layout) = shape.layout else {
-                    panic!("Can't handle unsized fields")
-                };
+                let field_layout = sized_layout!(field.shape());
 
                 let element_size = field_layout.size();
                 let align = field_layout.align();
