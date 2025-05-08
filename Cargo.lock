@@ -59,17 +59,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "facet-pretty"
-version = "0.22.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b4caeb6157e493ae18f8b5f540743ac01d5fe40e5fb19ce47955d1661181d685"
-dependencies = [
- "facet-core",
- "facet-reflect",
- "yansi",
-]
-
-[[package]]
 name = "facet-reflect"
 version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -85,7 +74,6 @@ name = "facet-soa"
 version = "0.1.0"
 dependencies = [
  "facet",
- "facet-pretty",
  "facet-reflect",
 ]
 
@@ -153,9 +141,3 @@ dependencies = [
  "proc-macro2",
  "shadow_counted",
 ]
-
-[[package]]
-name = "yansi"
-version = "1.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cfe53a6657fd280eaa890a3bc59152892ffa3e30101319d168b781ed6529b049"

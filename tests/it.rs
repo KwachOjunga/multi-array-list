@@ -1,0 +1,82 @@
+use facet::Facet;
+
+use facet_soa::MultiArray;
+
+#[test]
+fn simple_type() {
+    #[derive(Facet, Clone, PartialEq, Eq, Debug)]
+    struct Point {
+        x: i32,
+        y: i32,
+    }
+
+    let mut points = MultiArray::<Point>::new();
+    assert_eq!(0, points.len());
+
+    let point = Point { x: 47, y: 23 };
+    points.push(point.clone());
+    assert_eq!(1, points.len());
+    assert_eq!(Some(point), points.pop());
+
+
+    assert_eq!(None, points.pop());
+    assert_eq!(None, points.pop());
+}
+
+#[test]
+fn monster() {
+    #[derive(Facet, Debug, Clone, Copy, PartialEq, Eq)]
+    struct Monster {
+        anim: Animation,
+        kind: Kind,
+    }
+
+    #[derive(Facet, Debug, Clone, Copy, PartialEq, Eq)]
+    struct Animation {
+        x: i32,
+        y: i32,
+    }
+
+    #[derive(Facet, Debug, Clone, Copy, PartialEq, Eq)]
+    #[repr(u8)]
+    enum Kind {
+        Snake,
+        Wolf,
+    }
+
+    let mut monsters = MultiArray::<Monster>::new();
+
+    let m1 = Monster {
+        anim: Animation { x: 3, y: 2 },
+        kind: Kind::Wolf,
+    };
+    monsters.push(m1);
+    assert_eq!(1, monsters.len());
+    assert_eq!(1, monsters.capacity());
+
+    let m2 = Monster {
+        anim: Animation { x: 17, y: 98 },
+        kind: Kind::Snake,
+    };
+    monsters.push(m2);
+    assert_eq!(2, monsters.len());
+    assert_eq!(2, monsters.capacity());
+
+    let m = monsters.pop();
+    assert_eq!(Some(m2), m);
+    assert_eq!(1, monsters.len());
+    assert_eq!(2, monsters.capacity());
+
+    monsters.shrink_to_fit();
+    assert_eq!(1, monsters.len());
+    assert_eq!(1, monsters.capacity());
+
+    let m = monsters.pop();
+    assert_eq!(Some(m1), m);
+    assert_eq!(0, monsters.len());
+    assert_eq!(1, monsters.capacity());
+
+    let m = monsters.pop();
+    assert_eq!(None, m);
+    assert_eq!(1, monsters.capacity());
+}

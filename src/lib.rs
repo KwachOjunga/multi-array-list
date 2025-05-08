@@ -6,40 +6,10 @@ use std::ptr;
 use std::slice;
 
 use facet::{Def, Facet, PtrConst, ShapeLayout};
-use facet_pretty::FacetPretty;
 use facet_reflect::{Peek, Wip};
 
-#[derive(Facet, Debug)]
-struct Monster {
-    anim: Animation,
-    kind: Kind,
-}
-
-#[derive(Facet, Debug)]
-struct Animation {
-    x: f32,
-    y: f32,
-}
-
-#[derive(Facet, Debug)]
-#[repr(u8)]
-#[allow(dead_code)]
-enum Kind {
-    Snake,
-    Bat,
-    Wolf,
-    Dingo,
-    Human,
-}
-
-#[derive(Facet, Debug)]
-struct Point {
-    x: i32,
-    y: i32,
-}
-
 #[derive(Debug)]
-struct MultiArray<T>
+pub struct MultiArray<T>
 where
     T: Facet<'static>,
 {
@@ -54,7 +24,7 @@ impl<T> MultiArray<T>
 where
     T: Facet<'static>,
 {
-    fn new() -> MultiArray<T> {
+    pub fn new() -> MultiArray<T> {
         let Def::Struct(sdef) = T::SHAPE.def else {
             panic!("MultiArray only works for structs");
         };
@@ -81,15 +51,15 @@ where
         }
     }
 
-    fn capacity(&self) -> usize {
+    pub fn capacity(&self) -> usize {
         self.cap
     }
 
-    fn len(&self) -> usize {
+    pub fn len(&self) -> usize {
         self.len
     }
 
-    fn push(&mut self, value: T) {
+    pub fn push(&mut self, value: T) {
         let len = self.len;
 
         if len == self.capacity() {
@@ -122,7 +92,7 @@ where
         self.len += 1;
     }
 
-    fn pop(&mut self) -> Option<T> {
+    pub fn pop(&mut self) -> Option<T> {
         if self.len() == 0 {
             return None;
         }
@@ -187,7 +157,7 @@ where
         self.cap = new_cap;
     }
 
-    unsafe fn shrink_to_fit(&mut self) {
+    pub fn shrink_to_fit(&mut self) {
         let cur_cap = self.capacity();
         let len = self.len();
         if len == cur_cap {
@@ -198,26 +168,26 @@ where
             panic!("can't handle non-struct")
         };
 
-        let to_delete = cur_cap - len;
-        dbg!(to_delete);
-        for (idx, field) in sdef.fields.iter().enumerate() {
-            let shape = field.shape();
-            let ShapeLayout::Sized(field_layout) = shape.layout else {
-                panic!("Can't handle unsized fields")
-            };
+        unsafe {
+            for (idx, field) in sdef.fields.iter().enumerate() {
+                let shape = field.shape();
+                let ShapeLayout::Sized(field_layout) = shape.layout else {
+                    panic!("Can't handle unsized fields")
+                };
 
-            let element_size = field_layout.size();
-            let align = field_layout.align();
-            let old_array_size = element_size * cur_cap;
-            let new_array_size = element_size * len;
+                let element_size = field_layout.size();
+                let align = field_layout.align();
+                let old_array_size = element_size * cur_cap;
+                let new_array_size = element_size * len;
 
-            let ptr = self.elems.offset(idx as isize);
-            let layout = Layout::from_size_align_unchecked(old_array_size, align);
-            if new_array_size == 0 {
-                alloc::dealloc(*ptr, layout);
-                *ptr = ptr::null_mut();
-            } else {
-                *ptr = alloc::realloc(*ptr, layout, new_array_size);
+                let ptr = self.elems.offset(idx as isize);
+                let layout = Layout::from_size_align_unchecked(old_array_size, align);
+                if new_array_size == 0 {
+                    alloc::dealloc(*ptr, layout);
+                    *ptr = ptr::null_mut();
+                } else {
+                    *ptr = alloc::realloc(*ptr, layout, new_array_size);
+                }
             }
         }
 
@@ -243,37 +213,4 @@ where
             alloc::dealloc(self.elems as *mut u8, layout);
         }
     }
-}
-
-fn main() {
-    let point = Point { x: 47, y: 23 };
-    println!("{}", point.pretty());
-
-    let mut points = MultiArray::<Point>::new();
-    points.push(point);
-
-    println!("{:?}", points);
-
-    let point = points.pop();
-    println!("{} | {:?}", point.pretty(), points);
-
-    let point = points.pop();
-    println!("{} | {:?}", point.pretty(), points);
-
-    let mut monsters = MultiArray::<Monster>::new();
-
-    let m = Monster {
-        anim: Animation { x: 3.1, y: 2.0 },
-        kind: Kind::Wolf,
-    };
-    monsters.push(m);
-
-    let m = Monster {
-        anim: Animation { x: 17.0, y: 98.0 },
-        kind: Kind::Wolf,
-    };
-    monsters.push(m);
-
-    let m = monsters.pop();
-    println!("{} | {:?}", m.pretty(), monsters);
 }

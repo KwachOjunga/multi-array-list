@@ -5,5 +5,4 @@ edition = "2024"
 
 [dependencies]
 facet = "0.18.5"
-facet-pretty = "0.22.0"
 facet-reflect = "0.19.0"
