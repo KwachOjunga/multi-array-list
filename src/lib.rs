@@ -222,3 +222,46 @@ where
         }
     }
 }
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use std::mem;
+
+    #[derive(Facet)]
+    struct Point {
+        x: i32,
+        y: i32,
+    }
+
+    #[derive(Facet)]
+    #[repr(u8)]
+    #[allow(dead_code)]
+    enum Random {
+        Four,
+    }
+
+    #[test]
+    fn size() {
+        assert_eq!(24, mem::size_of::<MultiArray<Point>>());
+    }
+
+    #[test]
+    fn empty() {
+        let list = MultiArray::<Point>::new();
+        assert_eq!(0, list.len());
+        assert_eq!(0, list.capacity());
+    }
+
+    #[test]
+    #[should_panic = "structs"]
+    fn struct_only() {
+        let _m = MultiArray::<Random>::new();
+    }
+
+    #[test]
+    #[should_panic = "structs"]
+    fn not_empty() {
+        let _m = MultiArray::<()>::new();
+    }
+}
