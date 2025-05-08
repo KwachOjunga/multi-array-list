@@ -28,9 +28,11 @@ where
             panic!("MultiArray only works for structs");
         };
 
-        // TODO:
-        // * Check all non-ZST fields
-        // * Check all sized fields
+        for field in sdef.fields {
+            let ShapeLayout::Sized(_) = field.shape().layout else {
+                panic!("sized field required");
+            };
+        }
 
         // SAFETY:
         // * We create the layout
@@ -78,7 +80,7 @@ where
 
             for (idx, field) in sdef.fields.iter().enumerate() {
                 let ShapeLayout::Sized(field_layout) = field.shape().layout else {
-                    panic!("sized field requied");
+                    panic!("sized field required");
                 };
 
                 let offset = field.offset;
