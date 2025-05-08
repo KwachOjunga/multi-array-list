@@ -92,8 +92,8 @@ fn nested() {
     #[repr(u8)]
     enum Topping {
         Tomato,
-        Ham,
-        Pineapple,
+        Mozzarella,
+        Anchovies,
     }
 
     let mut order = MultiArray::<Pizza>::new();
@@ -101,15 +101,15 @@ fn nested() {
 
     let margherita = Pizza {
         radius: 12,
-        toppings: vec![Topping::Tomato],
+        toppings: vec![Topping::Tomato, Topping::Mozzarella],
     };
     order.push(margherita);
 
-    let hawaii = Pizza {
+    let napoli = Pizza {
         radius: 12,
-        toppings: vec![Topping::Tomato, Topping::Ham, Topping::Pineapple],
+        toppings: vec![Topping::Tomato, Topping::Mozzarella, Topping::Anchovies],
     };
-    order.push(hawaii);
+    order.push(napoli);
 
     let pizza = order.pop();
     assert!(pizza.is_some());
