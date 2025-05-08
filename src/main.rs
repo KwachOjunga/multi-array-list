@@ -1,6 +1,8 @@
+#![allow(unsafe_op_in_unsafe_fn)]
+
 use std::alloc::{self, Layout};
 use std::marker::PhantomData;
-use std::ptr::{self, NonNull};
+use std::ptr;
 use std::slice;
 
 use facet::{Def, Facet, PtrConst, ShapeLayout};
@@ -21,6 +23,7 @@ struct Animation {
 
 #[derive(Facet, Debug)]
 #[repr(u8)]
+#[allow(dead_code)]
 enum Kind {
     Snake,
     Bat,
@@ -37,7 +40,7 @@ struct Point {
 
 #[derive(Debug)]
 struct MultiArray<T> {
-    elems: NonNull<*mut u8>,
+    elems: *mut *mut u8,
     cap: usize,
     len: usize,
 
@@ -62,10 +65,9 @@ where
         // * We alloc that
         unsafe {
             let elemn = sdef.fields.len();
-            // [NonNull<u8>; elemn] = [*u8; elemn]
-            let layout = Layout::array::<NonNull<u8>>(elemn).unwrap();
-            let ptr = alloc::alloc(layout) as *mut *mut u8;
-            let elems = NonNull::new_unchecked(ptr);
+            let layout = Layout::array::<*mut u8>(elemn).unwrap();
+            dbg!("new layout", layout);
+            let elems = alloc::alloc(layout) as *mut *mut u8;
 
             MultiArray {
                 elems,
@@ -100,7 +102,7 @@ where
             let Def::Struct(sdef) = T::SHAPE.def else {
                 panic!("can't handle non-struct")
             };
-            let elems_slice = slice::from_raw_parts_mut(self.elems.as_ptr(), sdef.fields.len());
+            let elems_slice = slice::from_raw_parts_mut(self.elems, sdef.fields.len());
 
             for (idx, field) in sdef.fields.iter().enumerate() {
                 let ShapeLayout::Sized(field_layout) = field.shape().layout else {
@@ -131,7 +133,7 @@ where
         };
 
         unsafe {
-            let elems_slice = slice::from_raw_parts(self.elems.as_ptr(), sdef.fields.len());
+            let elems_slice = slice::from_raw_parts(self.elems, sdef.fields.len());
 
             for (field, elem) in sdef.fields.iter().zip(elems_slice) {
                 let shape = field.shape();
@@ -160,9 +162,7 @@ where
             panic!("can't handle non-struct")
         };
 
-        let elems_slice = slice::from_raw_parts_mut(self.elems.as_ptr(), sdef.fields.len());
-
-        for (field, elem) in sdef.fields.iter().zip(elems_slice) {
+        for (idx, field) in sdef.fields.iter().enumerate() {
             let shape = field.shape();
             let ShapeLayout::Sized(field_layout) = shape.layout else {
                 panic!("Can't handle unsized fields")
@@ -172,9 +172,15 @@ where
             let align = field_layout.align();
             let old_array_size = element_size * old_cap;
             let new_array_size = element_size * new_cap;
-            let layout = Layout::from_size_align_unchecked(old_array_size, align);
-            dbg!(layout, new_array_size);
-            *elem = alloc::realloc(*elem, layout, new_array_size);
+
+            let ptr = self.elems.offset(idx as isize);
+            if old_cap == 0 {
+                let layout = Layout::from_size_align_unchecked(new_array_size, align);
+                *ptr = alloc::alloc(layout);
+            } else {
+                let layout = Layout::from_size_align_unchecked(old_array_size, align);
+                *ptr = alloc::realloc(*ptr, layout, new_array_size);
+            }
         }
 
         self.cap = new_cap;
