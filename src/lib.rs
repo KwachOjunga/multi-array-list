@@ -4,7 +4,7 @@ use std::mem::ManuallyDrop;
 use std::ptr;
 use std::slice;
 
-use facet::{Def, Facet, PtrConst, ShapeLayout};
+use facet::{Def, Facet, Field, PtrConst, ShapeLayout};
 use facet_reflect::{Peek, Wip};
 
 #[derive(Debug)]
@@ -24,11 +24,9 @@ where
     T: Facet<'static>,
 {
     pub fn new() -> MultiArray<T> {
-        let Def::Struct(sdef) = T::SHAPE.def else {
-            panic!("MultiArray only works for structs");
-        };
+        let fields = Self::fields();
 
-        for field in sdef.fields {
+        for field in fields {
             let ShapeLayout::Sized(_) = field.shape().layout else {
                 panic!("sized field required");
             };
@@ -38,7 +36,7 @@ where
         // * We create the layout
         // * We alloc that
         unsafe {
-            let elemn = sdef.fields.len();
+            let elemn = fields.len();
             let layout = Layout::array::<*mut u8>(elemn).unwrap();
             let elems = alloc::alloc(layout) as *mut *mut u8;
 
@@ -49,6 +47,14 @@ where
                 _t: PhantomData,
             }
         }
+    }
+
+    fn fields() -> &'static [Field] {
+        let Def::Struct(sdef) = T::SHAPE.def else {
+            panic!("MultiArray only works for structs");
+        };
+
+        sdef.fields
     }
 
     pub fn capacity(&self) -> usize {
@@ -73,12 +79,10 @@ where
             let value = Peek::new(&*value);
             let value_ptr = value.data().as_byte_ptr();
 
-            let Def::Struct(sdef) = T::SHAPE.def else {
-                panic!("can't handle non-struct")
-            };
-            let elems_slice = slice::from_raw_parts_mut(self.elems, sdef.fields.len());
+            let fields = Self::fields();
+            let elems_slice = slice::from_raw_parts_mut(self.elems, fields.len());
 
-            for (idx, field) in sdef.fields.iter().enumerate() {
+            for (idx, field) in fields.iter().enumerate() {
                 let ShapeLayout::Sized(field_layout) = field.shape().layout else {
                     panic!("sized field required");
                 };
@@ -102,14 +106,12 @@ where
         let idx = self.len() - 1;
         let mut wip = Wip::alloc::<T>().unwrap();
 
-        let Def::Struct(sdef) = T::SHAPE.def else {
-            panic!("can't handle non-struct")
-        };
+        let fields = Self::fields();
 
         unsafe {
-            let elems_slice = slice::from_raw_parts(self.elems, sdef.fields.len());
+            let elems_slice = slice::from_raw_parts(self.elems, fields.len());
 
-            for (field, elem) in sdef.fields.iter().zip(elems_slice) {
+            for (field, elem) in fields.iter().zip(elems_slice) {
                 let shape = field.shape();
                 let ShapeLayout::Sized(field_layout) = shape.layout else {
                     panic!("Can't handle unsized fields")
@@ -132,11 +134,9 @@ where
         let old_cap = self.capacity();
         let new_cap = old_cap + 1;
 
-        let Def::Struct(sdef) = T::SHAPE.def else {
-            panic!("can't handle non-struct")
-        };
+        let fields = Self::fields();
 
-        for (idx, field) in sdef.fields.iter().enumerate() {
+        for (idx, field) in fields.iter().enumerate() {
             let shape = field.shape();
             let ShapeLayout::Sized(field_layout) = shape.layout else {
                 panic!("Can't handle unsized fields")
@@ -169,12 +169,8 @@ where
             return;
         }
 
-        let Def::Struct(sdef) = T::SHAPE.def else {
-            panic!("can't handle non-struct")
-        };
-
         unsafe {
-            for (idx, field) in sdef.fields.iter().enumerate() {
+            for (idx, field) in Self::fields().iter().enumerate() {
                 let shape = field.shape();
                 let ShapeLayout::Sized(field_layout) = shape.layout else {
                     panic!("Can't handle unsized fields")
@@ -209,14 +205,12 @@ where
             drop(elem);
         }
 
-        let Def::Struct(sdef) = T::SHAPE.def else {
-            panic!("MultiArray only works for structs");
-        };
+        let fields = Self::fields();
 
         unsafe {
             self.shrink_to_fit();
 
-            let elemn = sdef.fields.len();
+            let elemn = fields.len();
             let layout = Layout::array::<*mut u8>(elemn).unwrap();
             alloc::dealloc(self.elems as *mut u8, layout);
         }
