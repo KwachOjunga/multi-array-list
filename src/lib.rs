@@ -38,7 +38,6 @@ where
         unsafe {
             let elemn = sdef.fields.len();
             let layout = Layout::array::<*mut u8>(elemn).unwrap();
-            dbg!("new layout", layout);
             let elems = alloc::alloc(layout) as *mut *mut u8;
 
             MultiArray {
@@ -84,7 +83,6 @@ where
 
                 let offset = field.offset;
                 let size = field_layout.size();
-                dbg!(offset, size);
 
                 let field_elem = elems_slice[idx].offset((size * self.len()) as isize);
                 let src = value_ptr.offset(offset as isize);
