@@ -56,6 +56,18 @@ where
         }
     }
 
+    fn elem_ptrs(&self) -> &[*const u8] {
+        unsafe {
+            slice::from_raw_parts(self.elems as *const *const u8, Self::fields().len())
+        }
+    }
+
+    fn elem_ptrs_mut(&self) -> &[*mut u8] {
+        unsafe {
+            slice::from_raw_parts(self.elems as *const *mut u8, Self::fields().len())
+        }
+    }
+
     fn fields() -> &'static [Field] {
         let Def::Struct(sdef) = T::SHAPE.def else {
             panic!("MultiArray only works for structs");
@@ -86,16 +98,15 @@ where
             let value = Peek::new(&*value);
             let value_ptr = value.data().as_byte_ptr();
 
-            let fields = Self::fields();
-            let elems_slice = slice::from_raw_parts_mut(self.elems, fields.len());
+            let elem_ptrs = self.elem_ptrs_mut();
 
-            for (idx, field) in fields.iter().enumerate() {
+            for (field, elem) in Self::fields().iter().zip(elem_ptrs) {
                 let field_layout = sized_layout!(field.shape());
 
                 let offset = field.offset;
                 let size = field_layout.size();
 
-                let field_elem = elems_slice[idx].offset((size * self.len()) as isize);
+                let field_elem = elem.offset((size * self.len()) as isize);
                 let src = value_ptr.offset(offset as isize);
                 ptr::copy_nonoverlapping(src, field_elem, size);
             }
@@ -111,12 +122,10 @@ where
         let idx = self.len() - 1;
         let mut wip = Wip::alloc::<T>().unwrap();
 
-        let fields = Self::fields();
-
         unsafe {
-            let elems_slice = slice::from_raw_parts(self.elems, fields.len());
+            let elem_ptrs = self.elem_ptrs_mut();
 
-            for (field, elem) in fields.iter().zip(elems_slice) {
+            for (field, elem) in Self::fields().iter().zip(elem_ptrs) {
                 let shape = field.shape();
                 let field_layout = sized_layout!(field.shape());
 
@@ -148,6 +157,7 @@ where
     /// * Panics when the requested type does not match the found field.
     pub fn items<'a, V>(&'a self, name: &'static str) -> Slice<'a, V>  where V: Facet<'static> {
         let fields = Self::fields();
+        let elem_ptrs = self.elem_ptrs();
         for (idx, field) in fields.iter().enumerate() {
             if field.name == name {
                 let typeid = field.shape().id;
@@ -157,7 +167,7 @@ where
                 let elem_size = field_layout.size();
 
                 unsafe {
-                    let ptr = *self.elems.offset(idx as isize);
+                    let ptr = elem_ptrs[idx];
                     let end = ptr.offset((self.len * elem_size) as isize);
 
                     return Slice {
@@ -254,8 +264,8 @@ where
 }
 
 pub struct Slice<'a, V> {
-    ptr: *mut u8,
-    end: *mut u8,
+    ptr: *const u8,
+    end: *const u8,
     typ: PhantomData<&'a mut V>
 }
 
