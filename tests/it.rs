@@ -166,9 +166,35 @@ fn items() {
 
     let start = 17;
     for (idx, cost) in point_x.enumerate() {
-        assert_eq!(idx+1, cost.len());
+        assert_eq!(idx + 1, cost.len());
         for (&c, exp) in cost.iter().zip(start..) {
             assert_eq!(exp, c);
         }
+    }
+}
+
+#[test]
+fn iter() {
+    #[derive(Facet, Clone, PartialEq, Eq, Debug)]
+    struct Point {
+        x: i32,
+        y: i32,
+    }
+
+    let mut points = MultiArray::<Point>::new();
+    assert_eq!(0, points.len());
+    assert_eq!(0, points.iter().count());
+
+    points.push(Point { x: 1, y: 0 });
+    points.push(Point { x: 2, y: 0 });
+    points.push(Point { x: 3, y: 0 });
+    points.push(Point { x: 4, y: 0 });
+    assert_eq!(4, points.len());
+
+    let it = points.iter();
+
+    for (pt, exp) in it.zip(1..) {
+        assert_eq!(exp, *pt.get("x"));
+        assert_eq!(0, *pt.get("y"));
     }
 }

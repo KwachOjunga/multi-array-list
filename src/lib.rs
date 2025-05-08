@@ -133,6 +133,12 @@ where
         Some(v)
     }
 
+    pub fn iter<'a>(&'a self) -> Iter<'a, T> {
+        Iter {
+            array: self,
+            pos: 0,
+        }
+    }
 
     /// Get an iterator of values for a specified field.
     ///
@@ -269,6 +275,70 @@ impl<'a, V> Iterator for Slice<'a, V> where V: Facet<'static> {
             self.ptr = self.ptr.offset(elem_size as isize);
             return Some(val);
         }
+    }
+}
+
+pub struct Iter<'a, T> where T: Facet<'static> {
+    array: &'a MultiArray<T>,
+    pos: usize,
+}
+
+impl<'a, T> Iterator for Iter<'a, T> where T: Facet<'static> {
+    type Item = IterRef<'a, T>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.pos >= self.array.len() {
+            return None
+        }
+
+        let Def::Struct(sdef) = T::SHAPE.def else {
+            panic!("MultiArray only works for structs");
+        };
+
+        let fields = sdef.fields;
+        unsafe {
+            let elems_slice = slice::from_raw_parts(self.array.elems as *const *const u8, fields.len());
+
+            self.pos += 1;
+            Some(IterRef {
+                ptr: elems_slice,
+                idx: self.pos-1,
+                elem: PhantomData,
+            })
+        }
+    }
+}
+
+pub struct IterRef<'a, T> where T: Facet<'static> {
+    ptr: &'a [*const u8],
+    idx: usize,
+    elem: PhantomData<&'a T>
+}
+
+impl<'a, T> IterRef<'a, T> where T: Facet<'static> {
+    pub fn get<V>(&self, name: &'static str) -> &V where V: Facet<'static> {
+        let Def::Struct(sdef) = T::SHAPE.def else {
+            panic!("MultiArray only works for structs");
+        };
+        let fields = sdef.fields;
+        for (field_idx, field) in fields.iter().enumerate() {
+            if field.name == name {
+                let typeid = field.shape().id;
+                assert_eq!(V::SHAPE.id, typeid, "wrong type requested");
+
+                let field_layout = sized_layout!(field.shape());
+                let elem_size = field_layout.size();
+
+                unsafe {
+                    let ptr = self.ptr[field_idx].offset((self.idx * elem_size) as isize);
+                    let slice: &[u8] = slice::from_raw_parts(ptr, elem_size);
+                    let val = mem::transmute_copy::<&[u8], &V>(&slice);
+                    return val;
+                }
+            }
+        }
+
+        panic!("unknown item name");
     }
 }
 
