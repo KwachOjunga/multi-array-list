@@ -2,14 +2,29 @@ use facet::Facet;
 
 use multi_array_list::MultiArrayList;
 
+#[derive(Facet, Clone, PartialEq, Eq, Debug)]
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+#[derive(Facet, Clone, PartialEq, Eq, Debug)]
+struct Pizza {
+    radius: i32,
+    toppings: Vec<Topping>,
+}
+
+#[derive(Facet, Clone, PartialEq, Eq, Debug)]
+#[repr(u8)]
+enum Topping {
+    Tomato,
+    Mozzarella,
+    Anchovies,
+}
+
+
 #[test]
 fn simple_type() {
-    #[derive(Facet, Clone, PartialEq, Eq, Debug)]
-    struct Point {
-        x: i32,
-        y: i32,
-    }
-
     let mut points = MultiArrayList::<Point>::new();
     assert_eq!(0, points.len());
 
@@ -82,20 +97,6 @@ fn monster() {
 
 #[test]
 fn nested() {
-    #[derive(Facet, Clone, PartialEq, Eq, Debug)]
-    struct Pizza {
-        radius: i32,
-        toppings: Vec<Topping>,
-    }
-
-    #[derive(Facet, Clone, PartialEq, Eq, Debug)]
-    #[repr(u8)]
-    enum Topping {
-        Tomato,
-        Mozzarella,
-        Anchovies,
-    }
-
     let mut order = MultiArrayList::<Pizza>::new();
     assert_eq!(0, order.len());
 
@@ -175,12 +176,6 @@ fn items() {
 
 #[test]
 fn iter() {
-    #[derive(Facet, Clone, PartialEq, Eq, Debug)]
-    struct Point {
-        x: i32,
-        y: i32,
-    }
-
     let mut points = MultiArrayList::<Point>::new();
     assert_eq!(0, points.len());
     assert_eq!(0, points.iter().count());
@@ -233,5 +228,31 @@ fn cheese() {
 
     for cheese_name in cheeses.items::<String>("name") {
         assert!(!cheese_name.is_empty());
+    }
+}
+
+#[test]
+fn mutable() {
+    let mut order = MultiArrayList::<Pizza>::new();
+
+    let margherita = Pizza {
+        radius: 12,
+        toppings: vec![Topping::Tomato],
+    };
+    order.push(margherita);
+
+    let napoli = Pizza {
+        radius: 12,
+        toppings: vec![Topping::Tomato, Topping::Anchovies],
+    };
+    order.push(napoli);
+
+    for toppings in order.items_mut::<Vec<Topping>>("toppings") {
+        toppings.push(Topping::Mozzarella);
+    }
+
+    for item in order.iter() {
+        let toppings = item.get::<Vec<Topping>>("toppings");
+        assert!(toppings.contains(&Topping::Mozzarella));
     }
 }
