@@ -17,8 +17,9 @@ _inspired by [Zig's `MultiArrayList`](https://ziglang.org/documentation/master/s
 
 # Example
 ```rust
-# use multi_array_list::MultiArrayList;
-# use facet::Facet;
+use multi_array_list::MultiArrayList;
+use facet::Facet;
+
 #[derive(Facet, Clone)]
 struct Pizza {
     radius: u32,
