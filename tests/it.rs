@@ -22,7 +22,6 @@ enum Topping {
     Anchovies,
 }
 
-
 #[test]
 fn simple_type() {
     let mut points = MultiArrayList::<Point>::new();

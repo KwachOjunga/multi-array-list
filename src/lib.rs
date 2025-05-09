@@ -16,7 +16,7 @@ macro_rules! sized_layout {
             panic!("Can't handle unsized fields")
         };
         field_layout
-    }}
+    }};
 }
 
 /// A `MultiArrayList` stores a list of a struct.
@@ -83,15 +83,11 @@ where
     }
 
     fn elem_ptrs(&self) -> &[*const u8] {
-        unsafe {
-            slice::from_raw_parts(self.elems as *const *const u8, Self::fields().len())
-        }
+        unsafe { slice::from_raw_parts(self.elems as *const *const u8, Self::fields().len()) }
     }
 
     fn elem_ptrs_mut(&self) -> &[*mut u8] {
-        unsafe {
-            slice::from_raw_parts(self.elems as *const *mut u8, Self::fields().len())
-        }
+        unsafe { slice::from_raw_parts(self.elems as *const *mut u8, Self::fields().len()) }
     }
 
     fn fields() -> &'static [Field] {
@@ -188,7 +184,10 @@ where
     ///
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
-    pub fn items<'a, V>(&'a self, name: &'static str) -> Slice<'a, V>  where V: Facet<'static> {
+    pub fn items<'a, V>(&'a self, name: &'static str) -> Slice<'a, V>
+    where
+        V: Facet<'static>,
+    {
         let fields = Self::fields();
         let elem_ptrs = self.elem_ptrs();
         for (idx, field) in fields.iter().enumerate() {
@@ -221,7 +220,10 @@ where
     ///
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
-    pub fn items_mut<'a, V>(&'a mut self, name: &'static str) -> SliceMut<'a, V>  where V: Facet<'static> {
+    pub fn items_mut<'a, V>(&'a mut self, name: &'static str) -> SliceMut<'a, V>
+    where
+        V: Facet<'static>,
+    {
         let fields = Self::fields();
         let elem_ptrs = self.elem_ptrs_mut();
         for (idx, field) in fields.iter().enumerate() {
@@ -334,10 +336,13 @@ where
 pub struct Slice<'a, V> {
     ptr: *const u8,
     end: *const u8,
-    typ: PhantomData<&'a V>
+    typ: PhantomData<&'a V>,
 }
 
-impl<'a, V> Iterator for Slice<'a, V> where V: Facet<'static> {
+impl<'a, V> Iterator for Slice<'a, V>
+where
+    V: Facet<'static>,
+{
     type Item = &'a V;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -360,10 +365,13 @@ impl<'a, V> Iterator for Slice<'a, V> where V: Facet<'static> {
 pub struct SliceMut<'a, V> {
     ptr: *mut u8,
     end: *mut u8,
-    typ: PhantomData<&'a mut V>
+    typ: PhantomData<&'a mut V>,
 }
 
-impl<'a, V> Iterator for SliceMut<'a, V> where V: Facet<'static> {
+impl<'a, V> Iterator for SliceMut<'a, V>
+where
+    V: Facet<'static>,
+{
     type Item = &'a mut V;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -383,17 +391,23 @@ impl<'a, V> Iterator for SliceMut<'a, V> where V: Facet<'static> {
 }
 
 /// An iterator over all elements of the `MultiArrayList`.
-pub struct Iter<'a, T> where T: Facet<'static> {
+pub struct Iter<'a, T>
+where
+    T: Facet<'static>,
+{
     array: &'a MultiArrayList<T>,
     pos: usize,
 }
 
-impl<'a, T> Iterator for Iter<'a, T> where T: Facet<'static> {
+impl<'a, T> Iterator for Iter<'a, T>
+where
+    T: Facet<'static>,
+{
     type Item = IterRef<'a, T>;
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.pos >= self.array.len() {
-            return None
+            return None;
         }
 
         let Def::Struct(sdef) = T::SHAPE.def else {
@@ -402,12 +416,13 @@ impl<'a, T> Iterator for Iter<'a, T> where T: Facet<'static> {
 
         let fields = sdef.fields;
         unsafe {
-            let elems_slice = slice::from_raw_parts(self.array.elems as *const *const u8, fields.len());
+            let elems_slice =
+                slice::from_raw_parts(self.array.elems as *const *const u8, fields.len());
 
             self.pos += 1;
             Some(IterRef {
                 ptr: elems_slice,
-                idx: self.pos-1,
+                idx: self.pos - 1,
                 elem: PhantomData,
             })
         }
@@ -417,20 +432,29 @@ impl<'a, T> Iterator for Iter<'a, T> where T: Facet<'static> {
 /// A reference to a single element of `T`.
 ///
 /// Use [`get(field)`][`IterRef::get`] to access a single field.
-pub struct IterRef<'a, T> where T: Facet<'static> {
+pub struct IterRef<'a, T>
+where
+    T: Facet<'static>,
+{
     ptr: &'a [*const u8],
     idx: usize,
-    elem: PhantomData<&'a T>
+    elem: PhantomData<&'a T>,
 }
 
-impl<'a, T> IterRef<'a, T> where T: Facet<'static> {
+impl<'a, T> IterRef<'a, T>
+where
+    T: Facet<'static>,
+{
     /// Get a specified field of `T`.
     ///
     /// # Panics
     ///
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
-    pub fn get<V>(&self, name: &'static str) -> &V where V: Facet<'static> {
+    pub fn get<V>(&self, name: &'static str) -> &V
+    where
+        V: Facet<'static>,
+    {
         let Def::Struct(sdef) = T::SHAPE.def else {
             panic!("MultiArrayList only works for structs");
         };
