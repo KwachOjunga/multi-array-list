@@ -2,6 +2,9 @@
 name = "multi-array-list"
 version = "0.1.0"
 edition = "2024"
+repository = "https://git.fnordig.de/jer/multi-array-list"
+description = "A `MultiArrayList` stores a list of a struct."
+license = "MIT"
 
 [dependencies]
 facet = "0.18.5"
