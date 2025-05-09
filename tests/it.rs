@@ -198,3 +198,40 @@ fn iter() {
         assert_eq!(0, *pt.get("y"));
     }
 }
+
+#[test]
+fn cheese() {
+    // Based on the example from https://github.com/lumol-org/soa-derive
+
+    #[derive(Facet)]
+    struct Cheese {
+        pub smell: f64,
+        pub color: (f64, f64, f64),
+        pub with_mushrooms: bool,
+        pub name: String,
+    }
+
+    impl Cheese {
+        fn new(name: &str) -> Cheese {
+            Cheese {
+                smell: 0.2,
+                color: (0., 1.0, 0.5),
+                with_mushrooms: false,
+                name: name.to_string(),
+            }
+        }
+    }
+
+    let mut cheeses = MultiArray::new();
+    cheeses.push(Cheese::new("stilton"));
+    cheeses.push(Cheese::new("brie"));
+
+    for cheese in cheeses.iter() {
+        let name: &String = cheese.get("name");
+        assert!(!name.is_empty());
+    }
+
+    for cheese_name in cheeses.items::<String>("name") {
+        assert!(!cheese_name.is_empty());
+    }
+}
