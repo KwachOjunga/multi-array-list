@@ -1,3 +1,9 @@
+//! A `MultiArray`
+//!
+//! TODO
+
+#![warn(missing_docs)]
+
 use std::alloc::{self, Layout};
 use std::marker::PhantomData;
 use std::mem::{self, ManuallyDrop};
@@ -16,6 +22,15 @@ macro_rules! sized_layout {
     }}
 }
 
+/// A `MultiArray` stores a list of a struct.
+///
+/// Instead of storing a single list of items, `MultiArray` stores separate lists for each field of the struct.
+/// This allows for memory savings if the struct has padding,
+/// and also improves cache usage if only some fields are needed for a computation.
+/// The primary API for accessing fields is the [`items(name)`][`MultiArray::items()`] function.
+///
+/// ---
+/// Inspired by [Zig's `MultiArrayList`](https://ziglang.org/documentation/master/std/#std.MultiArrayList)
 #[derive(Debug)]
 pub struct MultiArray<T>
 where
@@ -32,6 +47,20 @@ impl<T> MultiArray<T>
 where
     T: Facet<'static>,
 {
+    /// Constructs a new, empty `MultiArray<T>`.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// # use facet_soa::MultiArray;
+    /// # use facet::Facet;
+    /// #[derive(Facet)]
+    /// struct Point {
+    ///     x: i32,
+    ///     y: i32
+    /// }
+    /// let mut list: MultiArray<Point> = MultiArray::new();
+    /// ```
     pub fn new() -> MultiArray<T> {
         let fields = Self::fields();
 
@@ -76,14 +105,17 @@ where
         sdef.fields
     }
 
+    /// Returns the total number of elements the vector can hold without reallocating.
     pub fn capacity(&self) -> usize {
         self.cap
     }
 
+    /// Returns the number of elements in the `MultiArray`, also referred to as its ‘length’.
     pub fn len(&self) -> usize {
         self.len
     }
 
+    /// Appends an element to the back of a collection.
     pub fn push(&mut self, value: T) {
         let len = self.len;
 
@@ -115,6 +147,7 @@ where
         self.len += 1;
     }
 
+    /// Removes the last element from the `MultiArray` and returns it, or `None` if it is empty.
     pub fn pop(&mut self) -> Option<T> {
         if self.len() == 0 {
             return None;
@@ -142,6 +175,9 @@ where
         Some(v)
     }
 
+    /// Returns an iterator over the `MultiArray`.
+    ///
+    /// The iterator yields all items from start to end.
     pub fn iter<'a>(&'a self) -> Iter<'a, T> {
         Iter {
             array: self,
@@ -151,10 +187,10 @@ where
 
     /// Get an iterator of values for a specified field.
     ///
-    /// ## Panics
+    /// # Panics
     ///
-    /// * Panics when the requested field does not exit.
-    /// * Panics when the requested type does not match the found field.
+    /// * Panics if the requested field does not exit.
+    /// * Panics if the requested type does not match the found field.
     pub fn items<'a, V>(&'a self, name: &'static str) -> Slice<'a, V>  where V: Facet<'static> {
         let fields = Self::fields();
         let elem_ptrs = self.elem_ptrs();
@@ -211,6 +247,7 @@ where
         self.cap = new_cap;
     }
 
+    /// Shrinks the capacity of the vector as much as possible.
     pub fn shrink_to_fit(&mut self) {
         let cur_cap = self.capacity();
         let len = self.len();
@@ -263,6 +300,7 @@ where
     }
 }
 
+/// An iterator over all values of a specified field.
 pub struct Slice<'a, V> {
     ptr: *const u8,
     end: *const u8,
@@ -288,6 +326,7 @@ impl<'a, V> Iterator for Slice<'a, V> where V: Facet<'static> {
     }
 }
 
+/// An iterator over all elements of the `MultiArray`.
 pub struct Iter<'a, T> where T: Facet<'static> {
     array: &'a MultiArray<T>,
     pos: usize,
@@ -319,6 +358,9 @@ impl<'a, T> Iterator for Iter<'a, T> where T: Facet<'static> {
     }
 }
 
+/// A reference to a single element of `T`.
+///
+/// Use [`get(field)`][`IterRef::get`] to access a single field.
 pub struct IterRef<'a, T> where T: Facet<'static> {
     ptr: &'a [*const u8],
     idx: usize,
@@ -326,6 +368,12 @@ pub struct IterRef<'a, T> where T: Facet<'static> {
 }
 
 impl<'a, T> IterRef<'a, T> where T: Facet<'static> {
+    /// Get a specified field of `T`.
+    ///
+    /// # Panics
+    ///
+    /// * Panics if the requested field does not exit.
+    /// * Panics if the requested type does not match the found field.
     pub fn get<V>(&self, name: &'static str) -> &V where V: Facet<'static> {
         let Def::Struct(sdef) = T::SHAPE.def else {
             panic!("MultiArray only works for structs");
