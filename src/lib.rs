@@ -151,7 +151,7 @@ where
         self.cap
     }
 
-    /// Returns the number of elements in the `MultiArrayList`, also referred to as its ‘length’.
+    /// Returns the number of elements in the `MultiArrayList`, also referred to as its 'length'.
     pub fn len(&self) -> usize {
         self.len
     }
