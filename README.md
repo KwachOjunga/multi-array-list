@@ -1,5 +1,9 @@
 # `MultiArrayList`
 
+**Experimental**: Only a small subset of a the array list API is implemented.
+
+---
+
 A `MultiArrayList` stores a list of a struct.
 
 > Instead of storing a single list of items, `MultiArrayList` stores separate lists for each field of the struct.
