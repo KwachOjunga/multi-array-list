@@ -1,7 +1,4 @@
-//! A `MultiArray`
-//!
-//! TODO
-
+//! A `MultiArrayList`
 #![warn(missing_docs)]
 
 use std::alloc::{self, Layout};
@@ -22,17 +19,17 @@ macro_rules! sized_layout {
     }}
 }
 
-/// A `MultiArray` stores a list of a struct.
+/// A `MultiArrayList` stores a list of a struct.
 ///
-/// Instead of storing a single list of items, `MultiArray` stores separate lists for each field of the struct.
+/// Instead of storing a single list of items, `MultiArrayList` stores separate lists for each field of the struct.
 /// This allows for memory savings if the struct has padding,
 /// and also improves cache usage if only some fields are needed for a computation.
-/// The primary API for accessing fields is the [`items(name)`][`MultiArray::items()`] function.
+/// The primary API for accessing fields is the [`items(name)`][`MultiArrayList::items()`] function.
 ///
 /// ---
 /// Inspired by [Zig's `MultiArrayList`](https://ziglang.org/documentation/master/std/#std.MultiArrayList)
 #[derive(Debug)]
-pub struct MultiArray<T>
+pub struct MultiArrayList<T>
 where
     T: Facet<'static>,
 {
@@ -43,25 +40,25 @@ where
     _t: PhantomData<T>,
 }
 
-impl<T> MultiArray<T>
+impl<T> MultiArrayList<T>
 where
     T: Facet<'static>,
 {
-    /// Constructs a new, empty `MultiArray<T>`.
+    /// Constructs a new, empty `MultiArrayList<T>`.
     ///
     /// # Examples
     ///
     /// ```rust
-    /// # use facet_soa::MultiArray;
+    /// # use multi_array_list::MultiArrayList;
     /// # use facet::Facet;
     /// #[derive(Facet)]
     /// struct Point {
     ///     x: i32,
     ///     y: i32
     /// }
-    /// let mut list: MultiArray<Point> = MultiArray::new();
+    /// let mut list: MultiArrayList<Point> = MultiArrayList::new();
     /// ```
-    pub fn new() -> MultiArray<T> {
+    pub fn new() -> MultiArrayList<T> {
         let fields = Self::fields();
 
         for field in fields {
@@ -76,7 +73,7 @@ where
             let layout = Layout::array::<*mut u8>(elemn).unwrap();
             let elems = alloc::alloc(layout) as *mut *mut u8;
 
-            MultiArray {
+            MultiArrayList {
                 elems,
                 cap: 0,
                 len: 0,
@@ -99,7 +96,7 @@ where
 
     fn fields() -> &'static [Field] {
         let Def::Struct(sdef) = T::SHAPE.def else {
-            panic!("MultiArray only works for structs");
+            panic!("MultiArrayList only works for structs");
         };
 
         sdef.fields
@@ -110,7 +107,7 @@ where
         self.cap
     }
 
-    /// Returns the number of elements in the `MultiArray`, also referred to as its ‘length’.
+    /// Returns the number of elements in the `MultiArrayList`, also referred to as its ‘length’.
     pub fn len(&self) -> usize {
         self.len
     }
@@ -147,7 +144,7 @@ where
         self.len += 1;
     }
 
-    /// Removes the last element from the `MultiArray` and returns it, or `None` if it is empty.
+    /// Removes the last element from the `MultiArrayList` and returns it, or `None` if it is empty.
     pub fn pop(&mut self) -> Option<T> {
         if self.len() == 0 {
             return None;
@@ -175,7 +172,7 @@ where
         Some(v)
     }
 
-    /// Returns an iterator over the `MultiArray`.
+    /// Returns an iterator over the `MultiArrayList`.
     ///
     /// The iterator yields all items from start to end.
     pub fn iter<'a>(&'a self) -> Iter<'a, T> {
@@ -279,7 +276,7 @@ where
     }
 }
 
-impl<T> Drop for MultiArray<T>
+impl<T> Drop for MultiArrayList<T>
 where
     T: Facet<'static>,
 {
@@ -326,9 +323,9 @@ impl<'a, V> Iterator for Slice<'a, V> where V: Facet<'static> {
     }
 }
 
-/// An iterator over all elements of the `MultiArray`.
+/// An iterator over all elements of the `MultiArrayList`.
 pub struct Iter<'a, T> where T: Facet<'static> {
-    array: &'a MultiArray<T>,
+    array: &'a MultiArrayList<T>,
     pos: usize,
 }
 
@@ -341,7 +338,7 @@ impl<'a, T> Iterator for Iter<'a, T> where T: Facet<'static> {
         }
 
         let Def::Struct(sdef) = T::SHAPE.def else {
-            panic!("MultiArray only works for structs");
+            panic!("MultiArrayList only works for structs");
         };
 
         let fields = sdef.fields;
@@ -376,7 +373,7 @@ impl<'a, T> IterRef<'a, T> where T: Facet<'static> {
     /// * Panics if the requested type does not match the found field.
     pub fn get<V>(&self, name: &'static str) -> &V where V: Facet<'static> {
         let Def::Struct(sdef) = T::SHAPE.def else {
-            panic!("MultiArray only works for structs");
+            panic!("MultiArrayList only works for structs");
         };
         let fields = sdef.fields;
         for (field_idx, field) in fields.iter().enumerate() {
@@ -420,12 +417,12 @@ mod test {
 
     #[test]
     fn size() {
-        assert_eq!(24, mem::size_of::<MultiArray<Point>>());
+        assert_eq!(24, mem::size_of::<MultiArrayList<Point>>());
     }
 
     #[test]
     fn empty() {
-        let list = MultiArray::<Point>::new();
+        let list = MultiArrayList::<Point>::new();
         assert_eq!(0, list.len());
         assert_eq!(0, list.capacity());
     }
@@ -433,12 +430,12 @@ mod test {
     #[test]
     #[should_panic = "structs"]
     fn struct_only() {
-        let _m = MultiArray::<Random>::new();
+        let _m = MultiArrayList::<Random>::new();
     }
 
     #[test]
     #[should_panic = "structs"]
     fn not_empty() {
-        let _m = MultiArray::<()>::new();
+        let _m = MultiArrayList::<()>::new();
     }
 }

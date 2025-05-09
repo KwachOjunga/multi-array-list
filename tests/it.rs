@@ -1,6 +1,6 @@
 use facet::Facet;
 
-use facet_soa::MultiArray;
+use multi_array_list::MultiArrayList;
 
 #[test]
 fn simple_type() {
@@ -10,7 +10,7 @@ fn simple_type() {
         y: i32,
     }
 
-    let mut points = MultiArray::<Point>::new();
+    let mut points = MultiArrayList::<Point>::new();
     assert_eq!(0, points.len());
 
     let point = Point { x: 47, y: 23 };
@@ -43,7 +43,7 @@ fn monster() {
         Wolf,
     }
 
-    let mut monsters = MultiArray::<Monster>::new();
+    let mut monsters = MultiArrayList::<Monster>::new();
 
     let m1 = Monster {
         anim: Animation { x: 3, y: 2 },
@@ -96,7 +96,7 @@ fn nested() {
         Anchovies,
     }
 
-    let mut order = MultiArray::<Pizza>::new();
+    let mut order = MultiArrayList::<Pizza>::new();
     assert_eq!(0, order.len());
 
     let margherita = Pizza {
@@ -124,7 +124,7 @@ fn items() {
         cost: Vec<u32>,
     }
 
-    let mut points = MultiArray::<Point>::new();
+    let mut points = MultiArrayList::<Point>::new();
     assert_eq!(0, points.len());
 
     let mut cost = vec![17];
@@ -181,7 +181,7 @@ fn iter() {
         y: i32,
     }
 
-    let mut points = MultiArray::<Point>::new();
+    let mut points = MultiArrayList::<Point>::new();
     assert_eq!(0, points.len());
     assert_eq!(0, points.iter().count());
 
@@ -222,7 +222,7 @@ fn cheese() {
         }
     }
 
-    let mut cheeses = MultiArray::new();
+    let mut cheeses = MultiArrayList::new();
     cheeses.push(Cheese::new("stilton"));
     cheeses.push(Cheese::new("brie"));
 
