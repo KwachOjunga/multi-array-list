@@ -7,5 +7,3 @@ description = "A `MultiArrayList` stores a list of a struct."
 license = "MIT"
 
 [dependencies]
-facet = "0.18.5"
-facet-reflect = "0.19.0"
