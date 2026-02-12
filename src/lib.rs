@@ -58,13 +58,7 @@ use std::mem::{self, ManuallyDrop, MaybeUninit};
 use std::ptr;
 use std::slice;
 
-macro_rules! sized_layout {
-    ($name:expr) => {{
-        panic!("Can't handle unsized fields")
-        //field_layout
-    }};
-}
-
+// Limitation so we can use an stack-allocated scratch buffer.
 const MAX_FIELDS: usize = 8;
 
 /// A `MultiArrayList` stores a list of a struct.
@@ -174,6 +168,17 @@ where
         struct_info.fields
     }
 
+    const fn field_count() -> usize {
+        let typeinfo = Type::of::<T>();
+
+        let struct_size = typeinfo.size;
+        let TypeKind::Struct(struct_info) = typeinfo.kind else {
+            panic!("MultiArrayList only works for structs");
+        };
+
+        struct_info.fields.len()
+    }
+
     /// Returns the total number of elements the vector can hold without reallocating.
     pub fn capacity(&self) -> usize {
         self.cap
@@ -217,7 +222,7 @@ where
 
             let elem_ptrs = self.elem_ptrs_mut();
 
-            for (&field_layout, elem) in fields.iter().zip(elem_ptrs) {
+            for (&field_layout, elem) in fields[0..Self::field_count()].iter().zip(elem_ptrs) {
                 let offset = field_layout.0;
                 let size = field_layout.1;
 
@@ -379,7 +384,7 @@ where
             new_fields
         };
 
-        for (idx, element_size) in fields.iter().enumerate() {
+        for (idx, element_size) in fields[0..Self::field_count()].iter().enumerate() {
             let align = 1;
             let old_array_size = element_size * old_cap;
             let new_array_size = element_size * new_cap;

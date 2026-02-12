@@ -1,3 +1,5 @@
+use std::alloc;
+
 use multi_array_list::MultiArrayList;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
