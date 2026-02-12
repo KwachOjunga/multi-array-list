@@ -1,4 +1,5 @@
 use std::alloc;
+use std::env;
 
 use cap::Cap;
 use multi_array_list::MultiArrayList;
@@ -22,12 +23,17 @@ enum Topping {
 }
 
 fn main() {
-    const N: usize = 500;
+    let n: usize = env::args()
+        .skip(1)
+        .next()
+        .unwrap_or_else(String::new)
+        .parse()
+        .unwrap_or(500);
 
     let alloc_start = ALLOCATOR.allocated();
-    println!("Currently allocated: {alloc_start}B");
+    println!("Currently allocated: {alloc_start} bytes");
 
-    let _vec: Vec<_> = (0..N)
+    let _vec: Vec<_> = (0..n)
         .map(|i| Pizza {
             radius: i as i32,
             toppings: vec![],
@@ -35,10 +41,11 @@ fn main() {
         .collect();
 
     let alloc_after_vec = ALLOCATOR.allocated();
-    println!("Vec allocated:  {}B", alloc_after_vec - alloc_start);
+    let vec_diff = alloc_after_vec - alloc_start;
+    println!("Vec allocated:  {vec_diff} bytes");
 
     let mut list = MultiArrayList::<Pizza>::new();
-    for i in 0..N {
+    for i in 0..n {
         list.push(Pizza {
             radius: i as i32,
             toppings: vec![],
@@ -46,5 +53,7 @@ fn main() {
     }
 
     let alloc_after_list = ALLOCATOR.allocated();
-    println!("List allocated: {}B", alloc_after_list - alloc_after_vec);
+    let diff = alloc_after_list - alloc_after_vec;
+    let ratio = -(100.0 - (diff as f64) / (vec_diff as f64) * 100.0);
+    println!("List allocated: {diff} bytes ({ratio:.2}%)");
 }
