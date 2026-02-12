@@ -100,7 +100,7 @@ where
         let elemn = const {
             let typeinfo = Type::of::<T>();
 
-            let struct_size = typeinfo.size;
+            typeinfo.size.unwrap();
             let TypeKind::Struct(struct_info) = typeinfo.kind else {
                 panic!("MultiArrayList only works for structs");
             };
@@ -147,11 +147,9 @@ where
         }
     }
 
-    /*
     fn elem_ptrs(&self) -> &[*const u8] {
         unsafe { slice::from_raw_parts(self.elems as *const *const u8, Self::fields().len()) }
     }
-    */
 
     fn elem_ptrs_mut(&self) -> &[*mut u8] {
         unsafe { slice::from_raw_parts(self.elems as *const *mut u8, Self::fields().len()) }
@@ -160,23 +158,11 @@ where
     const fn fields() -> &'static [Field] {
         let typeinfo = Type::of::<T>();
 
-        let struct_size = typeinfo.size;
         let TypeKind::Struct(struct_info) = typeinfo.kind else {
             panic!("MultiArrayList only works for structs");
         };
 
         struct_info.fields
-    }
-
-    const fn field_count() -> usize {
-        let typeinfo = Type::of::<T>();
-
-        let struct_size = typeinfo.size;
-        let TypeKind::Struct(struct_info) = typeinfo.kind else {
-            panic!("MultiArrayList only works for structs");
-        };
-
-        struct_info.fields.len()
     }
 
     /// Returns the total number of elements the vector can hold without reallocating.
@@ -194,7 +180,7 @@ where
         let len = self.len;
 
         // We will consume this value, don't drop it.
-        //let value = ManuallyDrop::new(value);
+        let value = ManuallyDrop::new(value);
 
         if len == self.capacity() {
             self.grow_one();
@@ -217,12 +203,12 @@ where
         };
 
         unsafe {
-            let value: *const T = &value as *const _;
+            let value: *const T = &*value as *const _;
             let value_ptr: *const u8 = value.cast();
 
             let elem_ptrs = self.elem_ptrs_mut();
 
-            for (&field_layout, elem) in fields[0..Self::field_count()].iter().zip(elem_ptrs) {
+            for (&field_layout, elem) in fields[0..Self::fields().len()].iter().zip(elem_ptrs) {
                 let offset = field_layout.0;
                 let size = field_layout.1;
 
@@ -232,7 +218,6 @@ where
             }
         }
 
-        mem::forget(value);
         self.len += 1;
     }
 
@@ -242,7 +227,7 @@ where
             return None;
         }
         let idx = self.len() - 1;
-        let mut wip: Box<MaybeUninit<T>> = Box::new(MaybeUninit::uninit());
+        let wip: Box<MaybeUninit<T>> = Box::new(MaybeUninit::uninit());
 
         let fields = const {
             let fields = Self::fields();
@@ -283,7 +268,6 @@ where
         unsafe { Some(wip.assume_init()) }
     }
 
-    /*
     /// Returns an iterator over the `MultiArrayList`.
     ///
     /// The iterator yields all items from start to end.
@@ -300,70 +284,61 @@ where
     ///
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
-    pub fn items<'a, V>(&'a self, name: &'static str) -> Slice<'a, V>
+    pub fn items<'a, const IDX: usize, V>(&'a self) -> Slice<'a, V>
     {
-        let fields = Self::fields();
-        let elem_ptrs = self.elem_ptrs();
-        for (idx, field) in fields.iter().enumerate() {
-            if field.name == name {
-                let typeid = field.shape().id;
-                assert_eq!(V::SHAPE.id, typeid, "wrong type requested");
 
-                let field_layout = sized_layout!(field.shape());
-                let elem_size = field_layout.size();
+        let elem_size = const {
+            let elem_size = mem::size_of::<V>();
+            assert!(IDX < Self::fields().len());
+            let field = &Self::fields()[IDX];
+            let field_ty = field.ty.info();
+            assert!(elem_size == field_ty.size.unwrap());
+            elem_size
+        };
 
-                unsafe {
-                    let ptr = elem_ptrs[idx];
-                    let end = ptr.offset((self.len * elem_size) as isize);
+        unsafe {
+            let elem_ptrs = self.elem_ptrs();
+            let ptr = elem_ptrs[IDX];
+            let end = ptr.offset((self.len * elem_size) as isize);
 
-                    return Slice {
-                        ptr,
-                        end,
-                        typ: PhantomData,
-                    };
-                }
-            }
+            return Slice {
+                ptr,
+                end,
+                typ: PhantomData,
+            };
         }
 
-        panic!("unknown item name");
     }
-    */
 
-    /*
     /// Get an iterator of mutable values for a specified field.
     ///
     /// # Panics
     ///
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
-    pub fn items_mut<'a, V>(&'a mut self, name: &'static str) -> SliceMut<'a, V>
+    pub fn items_mut<'a, const IDX: usize, V>(&'a mut self) -> SliceMut<'a, V>
     {
-        let fields = Self::fields();
-        let elem_ptrs = self.elem_ptrs_mut();
-        for (idx, field) in fields.iter().enumerate() {
-            if field.name == name {
-                let typeid = field.shape().id;
-                assert_eq!(V::SHAPE.id, typeid, "wrong type requested");
+        let elem_size = const {
+            let elem_size = mem::size_of::<V>();
+            assert!(IDX < Self::fields().len());
+            let field = &Self::fields()[IDX];
+            let field_ty = field.ty.info();
+            assert!(elem_size == field_ty.size.unwrap());
+            elem_size
+        };
 
-                let field_layout = sized_layout!(field.shape());
-                let elem_size = field_layout.size();
+        unsafe {
+            let elem_ptrs = self.elem_ptrs_mut();
+            let ptr = elem_ptrs[IDX];
+            let end = ptr.offset((self.len * elem_size) as isize);
 
-                unsafe {
-                    let ptr = elem_ptrs[idx];
-                    let end = ptr.offset((self.len * elem_size) as isize);
-
-                    return SliceMut {
-                        ptr,
-                        end,
-                        typ: PhantomData,
-                    };
-                }
-            }
+            return SliceMut {
+                ptr,
+                end,
+                typ: PhantomData,
+            };
         }
-
-        panic!("unknown item name");
     }
-    */
 
     fn grow_one(&mut self) {
         let old_cap = self.capacity();
@@ -384,7 +359,7 @@ where
             new_fields
         };
 
-        for (idx, element_size) in fields[0..Self::field_count()].iter().enumerate() {
+        for (idx, element_size) in fields[0..Self::fields().len()].iter().enumerate() {
             let align = 1;
             let old_array_size = element_size * old_cap;
             let new_array_size = element_size * new_cap;
@@ -429,7 +404,7 @@ where
         };
 
         unsafe {
-            for (idx, &element_size) in fields[0..Self::field_count()].iter().enumerate() {
+            for (idx, &element_size) in fields[0..Self::fields().len()].iter().enumerate() {
                 let align = 1;
                 let old_array_size = element_size * cur_cap;
                 let new_array_size = element_size * len;
@@ -461,7 +436,7 @@ where
         unsafe {
             self.shrink_to_fit();
 
-            let elemn = Self::field_count();
+            let elemn = Self::fields().len();
             let layout = Layout::array::<*mut u8>(elemn).unwrap();
             alloc::dealloc(self.elems as *mut u8, layout);
         }
@@ -475,7 +450,6 @@ pub struct Slice<'a, V> {
     typ: PhantomData<&'a V>,
 }
 
-/*
 impl<'a, V> Iterator for Slice<'a, V>
 {
     type Item = &'a V;
@@ -484,8 +458,7 @@ impl<'a, V> Iterator for Slice<'a, V>
         if self.ptr >= self.end {
             return None;
         }
-        let layout = sized_layout!(V::SHAPE);
-        let elem_size = layout.size();
+        let elem_size = mem::size_of::<V>();
 
         unsafe {
             let slice: &[u8] = slice::from_raw_parts(self.ptr, elem_size);
@@ -511,8 +484,7 @@ impl<'a, V> Iterator for SliceMut<'a, V>
         if self.ptr >= self.end {
             return None;
         }
-        let layout = sized_layout!(V::SHAPE);
-        let elem_size = layout.size();
+        let elem_size = mem::size_of::<V>();
 
         unsafe {
             let mut slice: &mut [u8] = slice::from_raw_parts_mut(self.ptr, elem_size);
@@ -525,6 +497,7 @@ impl<'a, V> Iterator for SliceMut<'a, V>
 
 /// An iterator over all elements of the `MultiArrayList`.
 pub struct Iter<'a, T>
+where T: 'static
 {
     array: &'a MultiArrayList<T>,
     pos: usize,
@@ -539,14 +512,9 @@ impl<'a, T> Iterator for Iter<'a, T>
             return None;
         }
 
-        let Def::Struct(sdef) = T::SHAPE.def else {
-            panic!("MultiArrayList only works for structs");
-        };
-
-        let fields = sdef.fields;
         unsafe {
             let elems_slice =
-                slice::from_raw_parts(self.array.elems as *const *const u8, fields.len());
+                slice::from_raw_parts(self.array.elems as *const *const u8, MultiArrayList::<T>::fields().len());
 
             self.pos += 1;
             Some(IterRef {
@@ -562,6 +530,7 @@ impl<'a, T> Iterator for Iter<'a, T>
 ///
 /// Use [`get(field)`][`IterRef::get`] to access a single field.
 pub struct IterRef<'a, T>
+where T: 'static
 {
     ptr: &'a [*const u8],
     idx: usize,
@@ -576,35 +545,25 @@ impl<'a, T> IterRef<'a, T>
     ///
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
-    pub fn get<V>(&self, name: &'static str) -> &V
-    where
-        V: Facet<'static>,
+    pub fn get<const IDX: usize, V>(&self) -> &V
     {
-        let Def::Struct(sdef) = T::SHAPE.def else {
-            panic!("MultiArrayList only works for structs");
+        let elem_size = const {
+            let elem_size = mem::size_of::<V>();
+            assert!(IDX < MultiArrayList::<T>::fields().len());
+            let field = &MultiArrayList::<T>::fields()[IDX];
+            let field_ty = field.ty.info();
+            assert!(elem_size == field_ty.size.unwrap());
+            elem_size
         };
-        let fields = sdef.fields;
-        for (field_idx, field) in fields.iter().enumerate() {
-            if field.name == name {
-                let typeid = field.shape().id;
-                assert_eq!(V::SHAPE.id, typeid, "wrong type requested");
 
-                let field_layout = sized_layout!(field.shape());
-                let elem_size = field_layout.size();
-
-                unsafe {
-                    let ptr = self.ptr[field_idx].offset((self.idx * elem_size) as isize);
-                    let slice: &[u8] = slice::from_raw_parts(ptr, elem_size);
-                    let val = mem::transmute_copy::<&[u8], &V>(&slice);
-                    return val;
-                }
-            }
+        unsafe {
+            let ptr = self.ptr[IDX].offset((self.idx * elem_size) as isize);
+            let slice: &[u8] = slice::from_raw_parts(ptr, elem_size);
+            let val = mem::transmute_copy::<&[u8], &V>(&slice);
+            return val;
         }
-
-        panic!("unknown item name {}", name);
     }
 }
-*/
 
 #[cfg(test)]
 mod test {

@@ -1,5 +1,3 @@
-use std::alloc;
-
 use multi_array_list::MultiArrayList;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -156,14 +154,13 @@ fn items() {
     });
     assert_eq!(4, points.len());
 
-    /*
-    let point_x = points.items("x");
+    let point_x = points.items::<0, i32>();
     for (xval, exp) in point_x.zip(1..) {
         assert_eq!(exp, *xval);
         assert!(exp <= 4);
     }
 
-    let point_x = points.items::<Vec<u32>>("cost");
+    let point_x = points.items::<2, Vec<u32>>();
 
     let start = 17;
     for (idx, cost) in point_x.enumerate() {
@@ -172,10 +169,8 @@ fn items() {
             assert_eq!(exp, c);
         }
     }
-    */
 }
 
-/*
 #[test]
 fn iter() {
     let mut points = MultiArrayList::<Point>::new();
@@ -191,16 +186,16 @@ fn iter() {
     let it = points.iter();
 
     for (pt, exp) in it.zip(1..) {
-        assert_eq!(exp, *pt.get("x"));
-        assert_eq!(0, *pt.get("y"));
+        assert_eq!(exp, *pt.get::<0, _>());
+        assert_eq!(0, *pt.get::<1, _>());
     }
 }
-*/
 
 #[test]
 fn cheese() {
     // Based on the example from https://github.com/lumol-org/soa-derive
 
+    #[allow(dead_code)]
     struct Cheese {
         pub smell: f64,
         pub color: (f64, f64, f64),
@@ -223,16 +218,14 @@ fn cheese() {
     cheeses.push(Cheese::new("stilton"));
     cheeses.push(Cheese::new("brie"));
 
-    /*
     for cheese in cheeses.iter() {
-        let name: &String = cheese.get("name");
+        let name = cheese.get::<3, String>();
         assert!(!name.is_empty());
     }
 
-    for cheese_name in cheeses.items::<String>("name") {
+    for cheese_name in cheeses.items::<3, String>() {
         assert!(!cheese_name.is_empty());
     }
-    */
 }
 
 #[test]
@@ -251,14 +244,12 @@ fn mutable() {
     };
     order.push(napoli);
 
-    /*
-    for toppings in order.items_mut::<Vec<Topping>>("toppings") {
+    for toppings in order.items_mut::<1, Vec<Topping>>() {
         toppings.push(Topping::Mozzarella);
     }
 
     for item in order.iter() {
-        let toppings = item.get::<Vec<Topping>>("toppings");
+        let toppings = item.get::<1, Vec<Topping>>();
         assert!(toppings.contains(&Topping::Mozzarella));
     }
-    */
 }
