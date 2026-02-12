@@ -10,7 +10,7 @@ A `MultiArrayList` stores a list of a struct.
 > This allows for memory savings if the struct has padding,
 > and also improves cache usage if only some fields are needed for a computation.
 
-The primary API for accessing fields is the [`items(name)`][`MultiArrayList::items()`] function.
+The primary API for accessing fields is the [`items::<NAME>()`][`MultiArrayList::items()`] function.
 
 ---
 _inspired by [Zig's `MultiArrayList`](https://ziglang.org/documentation/master/std/#std.MultiArrayList)._

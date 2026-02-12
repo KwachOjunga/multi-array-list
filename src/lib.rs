@@ -8,7 +8,7 @@
 //! > This allows for memory savings if the struct has padding,
 //! > and also improves cache usage if only some fields are needed for a computation.
 //!
-//! The primary API for accessing fields is the [`items(name)`][`MultiArrayList::items()`] function.
+//! The primary API for accessing fields is the [`items::<name>`][`MultiArrayList::items()`] function.
 //!
 //! ---
 //! _inspired by [Zig's `MultiArrayList`](https://ziglang.org/documentation/master/std/#std.MultiArrayList)._
@@ -316,10 +316,10 @@ where
 
     /// Get an iterator of values for a specified field.
     ///
-    /// # Panics
+    /// # Compile errors
     ///
-    /// * Panics if the requested field does not exit.
-    /// * Panics if the requested type does not match the found field.
+    /// * Fails to compile if the requested field does not exist.
+    /// * Fails to compile if the requested type does not match the found field (by size).
     pub fn items<'a, const NAME: &'static str, V>(&'a self) -> Slice<'a, V> {
         let (idx, elem_size) = const { Self::get_field_by_name::<NAME, V>() };
 
@@ -338,10 +338,10 @@ where
 
     /// Get an iterator of mutable values for a specified field.
     ///
-    /// # Panics
+    /// # Compile errors
     ///
-    /// * Panics if the requested field does not exit.
-    /// * Panics if the requested type does not match the found field.
+    /// * Fails to compile if the requested field does not exist.
+    /// * Fails to compile if the requested type does not match the found field (by size).
     pub fn items_mut<'a, const NAME: &'static str, V>(&'a mut self) -> SliceMut<'a, V> {
         let (idx, elem_size) = const { Self::get_field_by_name::<NAME, V>() };
 
@@ -561,10 +561,10 @@ where
 impl<'a, T> IterRef<'a, T> {
     /// Get a specified field of `T`.
     ///
-    /// # Panics
+    /// # Compile errors
     ///
-    /// * Panics if the requested field does not exit.
-    /// * Panics if the requested type does not match the found field.
+    /// * Fails to compile if the requested field does not exist.
+    /// * Fails to compile if the requested type does not match the found field (by size).
     pub fn get<const NAME: &'static str, V>(&self) -> &V {
         let (idx, elem_size) = const { MultiArrayList::<T>::get_field_by_name::<NAME, V>() };
 
