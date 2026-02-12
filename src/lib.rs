@@ -64,6 +64,7 @@ use std::slice;
 // Limitation so we can use an stack-allocated scratch buffer.
 const MAX_FIELDS: usize = 8;
 
+/// Alignment of various types, imprecise for anything but numbers, chars and bools.
 const fn align_of(kind: TypeKind) -> usize {
     use TypeKind::*;
     match kind {
