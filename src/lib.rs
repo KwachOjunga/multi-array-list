@@ -122,7 +122,13 @@ where
                 assert!(field_info.size.is_some(), "known size required");
                 assert!(matches!(
                     field_info.kind,
-                    TypeKind::Bool(_) | TypeKind::Int(_) | TypeKind::Char(_) | TypeKind::Float(_)
+                    TypeKind::Bool(_)
+                        | TypeKind::Int(_)
+                        | TypeKind::Char(_)
+                        | TypeKind::Float(_)
+                        | TypeKind::Tuple(_)
+                        | TypeKind::Struct(_)
+                        | TypeKind::Enum(_)
                 ));
 
                 i += 1;
