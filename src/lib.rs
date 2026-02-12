@@ -61,6 +61,17 @@ use std::slice;
 // Limitation so we can use an stack-allocated scratch buffer.
 const MAX_FIELDS: usize = 8;
 
+const fn align_of(kind: TypeKind) -> usize {
+    use TypeKind::*;
+    match kind {
+        Int(int) => (int.bits / 8) as usize,
+        Float(float) => (float.bits / 8) as usize,
+        Char(_) => 4,
+        Bool(_) => 1,
+        _ => mem::size_of::<usize>(),
+    }
+}
+
 /// A `MultiArrayList` stores a list of a struct.
 ///
 /// > Instead of storing a single list of items, `MultiArrayList` stores separate lists for each field of the struct.
@@ -342,22 +353,22 @@ where
 
         let fields = const {
             let fields = Self::fields();
-            let mut new_fields = [0; MAX_FIELDS];
+            let mut new_fields = [(0, 0); MAX_FIELDS];
 
             let mut i = 0;
             while i < fields.len() {
                 let field_info = fields[i].ty.info();
                 let element_size = field_info.size.unwrap();
-                new_fields[i] = element_size;
+                let align = align_of(field_info.kind);
+                new_fields[i] = (element_size, align);
                 i += 1;
             }
 
             new_fields
         };
 
-        let align = mem::align_of::<T>();
-
-        for (idx, element_size) in fields[0..Self::fields().len()].iter().enumerate() {
+        for (idx, &field) in fields[0..Self::fields().len()].iter().enumerate() {
+            let (element_size, align) = field;
             let old_array_size = element_size * old_cap;
             let new_array_size = element_size * new_cap;
 
@@ -386,24 +397,24 @@ where
 
         let fields = const {
             let fields = Self::fields();
-            let mut new_fields = [0; MAX_FIELDS];
+            let mut new_fields = [(0, 0); MAX_FIELDS];
 
             let mut i = 0;
             while i < fields.len() {
                 let field = &fields[i];
                 let field_info = field.ty.info();
                 let element_size = field_info.size.unwrap();
-                new_fields[i] = element_size;
+                let align = align_of(field_info.kind);
+                new_fields[i] = (element_size, align);
                 i += 1;
             }
 
             new_fields
         };
 
-        let align = mem::align_of::<T>();
-
         unsafe {
-            for (idx, &element_size) in fields[0..Self::fields().len()].iter().enumerate() {
+            for (idx, &field) in fields[0..Self::fields().len()].iter().enumerate() {
+                let (element_size, align) = field;
                 let old_array_size = element_size * cur_cap;
                 let new_array_size = element_size * len;
 
