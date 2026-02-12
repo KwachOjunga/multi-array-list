@@ -14,6 +14,7 @@ struct Pizza {
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 #[repr(u8)]
+#[allow(dead_code)]
 enum Topping {
     Tomato,
     Mozzarella,
@@ -26,7 +27,7 @@ fn main() {
     let alloc_start = ALLOCATOR.allocated();
     println!("Currently allocated: {alloc_start}B");
 
-    let vec: Vec<_> = (0..N)
+    let _vec: Vec<_> = (0..N)
         .map(|i| Pizza {
             radius: i as i32,
             toppings: vec![],
