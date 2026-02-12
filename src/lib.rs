@@ -245,9 +245,11 @@ where
                 let offset = field_layout.0;
                 let size = field_layout.1;
 
-                let field_elem = elem.offset((size * self.len()) as isize);
-                let src = value_ptr.offset(offset as isize);
-                ptr::copy_nonoverlapping(src, field_elem, size);
+                if size > 0 {
+                    let field_elem = elem.offset((size * self.len()) as isize);
+                    let src = value_ptr.offset(offset as isize);
+                    ptr::copy_nonoverlapping(src, field_elem, size);
+                }
             }
         }
 
@@ -286,9 +288,11 @@ where
             for (&field_layout, elem) in fields.iter().zip(elem_ptrs) {
                 let offset = field_layout.0;
                 let size = field_layout.1;
-                let field_elem = elem.offset((size * idx) as isize);
-                let dst_ptr = wip_ptr.offset(offset as isize);
-                ptr::copy_nonoverlapping(field_elem, dst_ptr, size);
+                if size > 0 {
+                    let field_elem = elem.offset((size * idx) as isize);
+                    let dst_ptr = wip_ptr.offset(offset as isize);
+                    ptr::copy_nonoverlapping(field_elem, dst_ptr, size);
+                }
             }
 
             Box::from_raw(wip)
@@ -402,6 +406,10 @@ where
             let old_array_size = element_size * old_cap;
             let new_array_size = element_size * new_cap;
 
+            if new_array_size == 0 {
+                continue;
+            }
+
             unsafe {
                 let ptr = self.elems.offset(idx as isize);
                 if old_cap == 0 {
@@ -447,6 +455,10 @@ where
                 let (element_size, align) = field;
                 let old_array_size = element_size * cur_cap;
                 let new_array_size = element_size * len;
+
+                if element_size == 0 {
+                    continue;
+                }
 
                 let ptr = self.elems.offset(idx as isize);
                 let layout = Layout::from_size_align_unchecked(old_array_size, align);
@@ -663,6 +675,24 @@ mod test {
         list.push(p1);
         assert_eq!(1, list.len());
         assert_eq!(10, list.capacity());
+    }
+
+    #[test]
+    fn zst() {
+        #[allow(dead_code)]
+        #[derive(Debug, PartialEq, Eq)]
+        struct Empty {
+            x: (),
+        }
+
+        let mut list = MultiArrayList::<Empty>::new();
+        assert_eq!(0, list.len());
+        assert_eq!(0, list.capacity());
+
+        list.push(Empty { x: () });
+
+        let elem = list.pop().unwrap();
+        assert_eq!(Empty { x: () }, *elem);
     }
 
     /*
