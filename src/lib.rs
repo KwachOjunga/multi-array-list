@@ -162,6 +162,24 @@ where
         }
     }
 
+    /// Constructs a new, empty `MultiArrayList<T>` with at least the specified capacity.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// # use multi_array_list::MultiArrayList;
+    /// struct Point {
+    ///     x: i32,
+    ///     y: i32
+    /// }
+    /// let mut list: MultiArrayList<Point> = MultiArrayList::with_capacity(10);
+    /// ```
+    pub fn with_capacity(capacity: usize) -> MultiArrayList<T> {
+        let mut list = MultiArrayList::<T>::new();
+        list.grow(capacity);
+        list
+    }
+
     fn elem_ptrs(&self) -> &[*const u8] {
         unsafe { slice::from_raw_parts(self.elems as *const *const u8, Self::fields().len()) }
     }
@@ -198,7 +216,7 @@ where
         let value = ManuallyDrop::new(value);
 
         if len == self.capacity() {
-            self.grow_one();
+            self.grow(1);
         }
 
         let fields = const {
@@ -359,9 +377,9 @@ where
         }
     }
 
-    fn grow_one(&mut self) {
+    fn grow(&mut self, additional: usize) {
         let old_cap = self.capacity();
-        let new_cap = old_cap + 1;
+        let new_cap = old_cap + additional;
 
         let fields = const {
             let fields = Self::fields();
@@ -633,6 +651,18 @@ mod test {
         let p2 = list.pop().unwrap();
         assert_eq!(0, list.len());
         assert_eq!(&Point { x: 2, y: 8 }, &*p2);
+    }
+
+    #[test]
+    fn capacity() {
+        let mut list = MultiArrayList::<Point>::with_capacity(10);
+        assert_eq!(0, list.len());
+        assert_eq!(10, list.capacity());
+
+        let p1 = Point { x: 2, y: 8 };
+        list.push(p1);
+        assert_eq!(1, list.len());
+        assert_eq!(10, list.capacity());
     }
 
     /*
