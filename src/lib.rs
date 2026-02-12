@@ -53,8 +53,8 @@
 
 use std::alloc::{self, Layout};
 use std::marker::PhantomData;
-use std::mem::{self, ManuallyDrop, MaybeUninit};
 use std::mem::type_info::{Field, Type, TypeKind};
+use std::mem::{self, ManuallyDrop, MaybeUninit};
 use std::ptr;
 use std::slice;
 
@@ -118,11 +118,10 @@ where
                 let field_info = field.ty.info();
 
                 assert!(field_info.size.is_some(), "known size required");
-                assert!(matches!(field_info.kind,
-                        TypeKind::Bool(_)
-                        | TypeKind::Int(_)
-                        | TypeKind::Char(_)
-                        | TypeKind::Float(_)));
+                assert!(matches!(
+                    field_info.kind,
+                    TypeKind::Bool(_) | TypeKind::Int(_) | TypeKind::Char(_) | TypeKind::Float(_)
+                ));
 
                 i += 1;
             }
@@ -268,9 +267,7 @@ where
         };
 
         self.len -= 1;
-        unsafe {
-            Some(wip.assume_init())
-        }
+        unsafe { Some(wip.assume_init()) }
     }
 
     /*
@@ -358,7 +355,6 @@ where
     fn grow_one(&mut self) {
         let old_cap = self.capacity();
         let new_cap = old_cap + 1;
-
 
         let fields = const {
             let fields = Self::fields();
