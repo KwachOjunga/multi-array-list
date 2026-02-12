@@ -44,7 +44,7 @@
 //! };
 //! order.push(napoli);
 //!
-//! for topping in order.items_mut::<Vec<Topping>>("toppings") {
+//! for topping in order.items_mut::<1, Vec<Topping>>() {
 //!     topping.push(Topping::Mozzarella);
 //! }
 //! ```
