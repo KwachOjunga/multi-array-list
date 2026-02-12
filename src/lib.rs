@@ -355,8 +355,9 @@ where
             new_fields
         };
 
+        let align = mem::align_of::<T>();
+
         for (idx, element_size) in fields[0..Self::fields().len()].iter().enumerate() {
-            let align = 1;
             let old_array_size = element_size * old_cap;
             let new_array_size = element_size * new_cap;
 
@@ -399,9 +400,10 @@ where
             new_fields
         };
 
+        let align = mem::align_of::<T>();
+
         unsafe {
             for (idx, &element_size) in fields[0..Self::fields().len()].iter().enumerate() {
-                let align = 1;
                 let old_array_size = element_size * cur_cap;
                 let new_array_size = element_size * len;
 
