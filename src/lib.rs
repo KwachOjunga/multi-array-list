@@ -284,9 +284,7 @@ where
     ///
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
-    pub fn items<'a, const IDX: usize, V>(&'a self) -> Slice<'a, V>
-    {
-
+    pub fn items<'a, const IDX: usize, V>(&'a self) -> Slice<'a, V> {
         let elem_size = const {
             let elem_size = mem::size_of::<V>();
             assert!(IDX < Self::fields().len());
@@ -307,7 +305,6 @@ where
                 typ: PhantomData,
             };
         }
-
     }
 
     /// Get an iterator of mutable values for a specified field.
@@ -316,8 +313,7 @@ where
     ///
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
-    pub fn items_mut<'a, const IDX: usize, V>(&'a mut self) -> SliceMut<'a, V>
-    {
+    pub fn items_mut<'a, const IDX: usize, V>(&'a mut self) -> SliceMut<'a, V> {
         let elem_size = const {
             let elem_size = mem::size_of::<V>();
             assert!(IDX < Self::fields().len());
@@ -450,8 +446,7 @@ pub struct Slice<'a, V> {
     typ: PhantomData<&'a V>,
 }
 
-impl<'a, V> Iterator for Slice<'a, V>
-{
+impl<'a, V> Iterator for Slice<'a, V> {
     type Item = &'a V;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -476,8 +471,7 @@ pub struct SliceMut<'a, V> {
     typ: PhantomData<&'a mut V>,
 }
 
-impl<'a, V> Iterator for SliceMut<'a, V>
-{
+impl<'a, V> Iterator for SliceMut<'a, V> {
     type Item = &'a mut V;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -497,14 +491,14 @@ impl<'a, V> Iterator for SliceMut<'a, V>
 
 /// An iterator over all elements of the `MultiArrayList`.
 pub struct Iter<'a, T>
-where T: 'static
+where
+    T: 'static,
 {
     array: &'a MultiArrayList<T>,
     pos: usize,
 }
 
-impl<'a, T> Iterator for Iter<'a, T>
-{
+impl<'a, T> Iterator for Iter<'a, T> {
     type Item = IterRef<'a, T>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -513,8 +507,10 @@ impl<'a, T> Iterator for Iter<'a, T>
         }
 
         unsafe {
-            let elems_slice =
-                slice::from_raw_parts(self.array.elems as *const *const u8, MultiArrayList::<T>::fields().len());
+            let elems_slice = slice::from_raw_parts(
+                self.array.elems as *const *const u8,
+                MultiArrayList::<T>::fields().len(),
+            );
 
             self.pos += 1;
             Some(IterRef {
@@ -530,23 +526,22 @@ impl<'a, T> Iterator for Iter<'a, T>
 ///
 /// Use [`get(field)`][`IterRef::get`] to access a single field.
 pub struct IterRef<'a, T>
-where T: 'static
+where
+    T: 'static,
 {
     ptr: &'a [*const u8],
     idx: usize,
     elem: PhantomData<&'a T>,
 }
 
-impl<'a, T> IterRef<'a, T>
-{
+impl<'a, T> IterRef<'a, T> {
     /// Get a specified field of `T`.
     ///
     /// # Panics
     ///
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
-    pub fn get<const IDX: usize, V>(&self) -> &V
-    {
+    pub fn get<const IDX: usize, V>(&self) -> &V {
         let elem_size = const {
             let elem_size = mem::size_of::<V>();
             assert!(IDX < MultiArrayList::<T>::fields().len());
