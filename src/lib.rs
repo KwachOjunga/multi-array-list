@@ -16,14 +16,13 @@
 //! # Example
 //! ```rust
 //! # use multi_array_list::MultiArrayList;
-//! # use facet::Facet;
-//! #[derive(Facet, Clone)]
+//! #[derive(Clone)]
 //! struct Pizza {
 //!     radius: u32,
 //!     toppings: Vec<Topping>,
 //! }
 //!
-//! #[derive(Facet, Clone, Copy)]
+//! #[derive(Clone, Copy)]
 //! #[repr(u8)]
 //! enum Topping {
 //!     Tomato,
@@ -49,25 +48,24 @@
 //!     topping.push(Topping::Mozzarella);
 //! }
 //! ```
+#![feature(type_info)]
 #![warn(missing_docs)]
 
 use std::alloc::{self, Layout};
 use std::marker::PhantomData;
-use std::mem::{self, ManuallyDrop};
+use std::mem::{self, ManuallyDrop, MaybeUninit};
+use std::mem::type_info::{Field, Type, TypeKind};
 use std::ptr;
 use std::slice;
 
-use facet::{Def, Facet, Field, PtrConst, ShapeLayout};
-use facet_reflect::{Peek, Wip};
-
 macro_rules! sized_layout {
     ($name:expr) => {{
-        let ShapeLayout::Sized(field_layout) = $name.layout else {
-            panic!("Can't handle unsized fields")
-        };
-        field_layout
+        panic!("Can't handle unsized fields")
+        //field_layout
     }};
 }
+
+const MAX_FIELDS: usize = 8;
 
 /// A `MultiArrayList` stores a list of a struct.
 ///
@@ -78,8 +76,6 @@ macro_rules! sized_layout {
 /// The primary API for accessing fields is the [`items(name)`][`MultiArrayList::items()`] function.
 #[derive(Debug)]
 pub struct MultiArrayList<T>
-where
-    T: Facet<'static>,
 {
     elems: *mut *mut u8,
     cap: usize,
@@ -90,7 +86,7 @@ where
 
 impl<T> MultiArrayList<T>
 where
-    T: Facet<'static>,
+    T: 'static,
 {
     /// Constructs a new, empty `MultiArrayList<T>`.
     ///
@@ -98,8 +94,6 @@ where
     ///
     /// ```rust
     /// # use multi_array_list::MultiArrayList;
-    /// # use facet::Facet;
-    /// #[derive(Facet)]
     /// struct Point {
     ///     x: i32,
     ///     y: i32
@@ -107,17 +101,39 @@ where
     /// let mut list: MultiArrayList<Point> = MultiArrayList::new();
     /// ```
     pub fn new() -> MultiArrayList<T> {
-        let fields = Self::fields();
+        let elemn = const {
+            let typeinfo = Type::of::<T>();
 
-        for field in fields {
-            _ = sized_layout!(field.shape());
-        }
+            let struct_size = typeinfo.size;
+            let TypeKind::Struct(struct_info) = typeinfo.kind else {
+                panic!("MultiArrayList only works for structs");
+            };
+
+            assert!(struct_info.generics.is_empty());
+            assert!(struct_info.fields.len() <= MAX_FIELDS);
+
+            let mut i = 0;
+            while i < struct_info.fields.len() {
+                let field = &struct_info.fields[i];
+                let field_info = field.ty.info();
+
+                assert!(field_info.size.is_some(), "known size required");
+                assert!(matches!(field_info.kind,
+                        TypeKind::Bool(_)
+                        | TypeKind::Int(_)
+                        | TypeKind::Char(_)
+                        | TypeKind::Float(_)));
+
+                i += 1;
+            }
+
+            struct_info.fields.len()
+        };
 
         // SAFETY:
         // * We create the layout
         // * We alloc that
         unsafe {
-            let elemn = fields.len();
             let layout = Layout::array::<*mut u8>(elemn).unwrap();
             let elems = alloc::alloc(layout) as *mut *mut u8;
 
@@ -130,20 +146,25 @@ where
         }
     }
 
+    /*
     fn elem_ptrs(&self) -> &[*const u8] {
         unsafe { slice::from_raw_parts(self.elems as *const *const u8, Self::fields().len()) }
     }
+    */
 
     fn elem_ptrs_mut(&self) -> &[*mut u8] {
         unsafe { slice::from_raw_parts(self.elems as *const *mut u8, Self::fields().len()) }
     }
 
-    fn fields() -> &'static [Field] {
-        let Def::Struct(sdef) = T::SHAPE.def else {
+    const fn fields() -> &'static [Field] {
+        let typeinfo = Type::of::<T>();
+
+        let struct_size = typeinfo.size;
+        let TypeKind::Struct(struct_info) = typeinfo.kind else {
             panic!("MultiArrayList only works for structs");
         };
 
-        sdef.fields
+        struct_info.fields
     }
 
     /// Returns the total number of elements the vector can hold without reallocating.
@@ -161,23 +182,37 @@ where
         let len = self.len;
 
         // We will consume this value, don't drop it.
-        let value = ManuallyDrop::new(value);
+        //let value = ManuallyDrop::new(value);
 
         if len == self.capacity() {
             self.grow_one();
         }
 
+        let fields = const {
+            let fields = Self::fields();
+            let mut new_fields = [(0, 0); MAX_FIELDS];
+
+            let mut i = 0;
+            while i < fields.len() {
+                let field = &fields[i];
+                let field_info = field.ty.info();
+                let element_size = field_info.size.unwrap();
+                new_fields[i] = (field.offset, element_size);
+                i += 1;
+            }
+
+            new_fields
+        };
+
         unsafe {
-            let value = Peek::new(&*value);
-            let value_ptr = value.data().as_byte_ptr();
+            let value: *const T = &value as *const _;
+            let value_ptr: *const u8 = value.cast();
 
             let elem_ptrs = self.elem_ptrs_mut();
 
-            for (field, elem) in Self::fields().iter().zip(elem_ptrs) {
-                let field_layout = sized_layout!(field.shape());
-
-                let offset = field.offset;
-                let size = field_layout.size();
+            for (&field_layout, elem) in fields.iter().zip(elem_ptrs) {
+                let offset = field_layout.0;
+                let size = field_layout.1;
 
                 let field_elem = elem.offset((size * self.len()) as isize);
                 let src = value_ptr.offset(offset as isize);
@@ -185,37 +220,60 @@ where
             }
         }
 
+        mem::forget(value);
         self.len += 1;
     }
 
     /// Removes the last element from the `MultiArrayList` and returns it, or `None` if it is empty.
-    pub fn pop(&mut self) -> Option<T> {
+    pub fn pop(&mut self) -> Option<Box<T>> {
         if self.len() == 0 {
             return None;
         }
         let idx = self.len() - 1;
-        let mut wip = Wip::alloc::<T>().unwrap();
+        let mut wip: Box<MaybeUninit<T>> = Box::new(MaybeUninit::uninit());
 
-        unsafe {
-            let elem_ptrs = self.elem_ptrs_mut();
+        let fields = const {
+            let fields = Self::fields();
+            let mut new_fields = [(0, 0); MAX_FIELDS];
 
-            for (field, elem) in Self::fields().iter().zip(elem_ptrs) {
-                let shape = field.shape();
-                let field_layout = sized_layout!(field.shape());
-
-                let size = field_layout.size();
-                let field_elem = elem.offset((size * idx) as isize);
-                let ptr = PtrConst::new(field_elem);
-                wip = wip.put_shape(ptr, shape).unwrap();
+            let mut i = 0;
+            while i < fields.len() {
+                let field = &fields[i];
+                let field_info = field.ty.info();
+                let element_size = field_info.size.unwrap();
+                new_fields[i] = (field.offset, element_size);
+                i += 1;
             }
-        }
 
-        let v = wip.build().unwrap();
-        let v = v.materialize().unwrap();
+            new_fields
+        };
+
+        let wip = unsafe {
+            let elem_ptrs = self.elem_ptrs_mut();
+            let wip = Box::into_raw(wip);
+            let wip_ptr: *mut u8 = wip.cast();
+
+            for (&field_layout, elem) in fields.iter().zip(elem_ptrs) {
+                //let shape = field.shape();
+                //let field_layout = sized_layout!(field.shape());
+
+                let offset = field_layout.0;
+                let size = field_layout.1;
+                let field_elem = elem.offset((size * idx) as isize);
+                let dst_ptr = wip_ptr.offset(offset as isize);
+                ptr::copy_nonoverlapping(field_elem, dst_ptr, size);
+            }
+
+            Box::from_raw(wip)
+        };
+
         self.len -= 1;
-        Some(v)
+        unsafe {
+            Some(wip.assume_init())
+        }
     }
 
+    /*
     /// Returns an iterator over the `MultiArrayList`.
     ///
     /// The iterator yields all items from start to end.
@@ -233,8 +291,6 @@ where
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
     pub fn items<'a, V>(&'a self, name: &'static str) -> Slice<'a, V>
-    where
-        V: Facet<'static>,
     {
         let fields = Self::fields();
         let elem_ptrs = self.elem_ptrs();
@@ -261,7 +317,9 @@ where
 
         panic!("unknown item name");
     }
+    */
 
+    /*
     /// Get an iterator of mutable values for a specified field.
     ///
     /// # Panics
@@ -269,8 +327,6 @@ where
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
     pub fn items_mut<'a, V>(&'a mut self, name: &'static str) -> SliceMut<'a, V>
-    where
-        V: Facet<'static>,
     {
         let fields = Self::fields();
         let elem_ptrs = self.elem_ptrs_mut();
@@ -297,18 +353,30 @@ where
 
         panic!("unknown item name");
     }
+    */
 
     fn grow_one(&mut self) {
         let old_cap = self.capacity();
         let new_cap = old_cap + 1;
 
-        let fields = Self::fields();
 
-        for (idx, field) in fields.iter().enumerate() {
-            let field_layout = sized_layout!(field.shape());
+        let fields = const {
+            let fields = Self::fields();
+            let mut new_fields = [0; MAX_FIELDS];
 
-            let element_size = field_layout.size();
-            let align = field_layout.align();
+            let mut i = 0;
+            while i < fields.len() {
+                let field_info = fields[i].ty.info();
+                let element_size = field_info.size.unwrap();
+                new_fields[i] = element_size;
+                i += 1;
+            }
+
+            new_fields
+        };
+
+        for (idx, element_size) in fields.iter().enumerate() {
+            let align = 1;
             let old_array_size = element_size * old_cap;
             let new_array_size = element_size * new_cap;
 
@@ -327,6 +395,7 @@ where
         self.cap = new_cap;
     }
 
+    /*
     /// Shrinks the capacity of the vector as much as possible.
     pub fn shrink_to_fit(&mut self) {
         let cur_cap = self.capacity();
@@ -357,13 +426,13 @@ where
 
         self.cap = len;
     }
+    */
 }
 
 impl<T> Drop for MultiArrayList<T>
-where
-    T: Facet<'static>,
 {
     fn drop(&mut self) {
+        /*
         while let Some(elem) = self.pop() {
             drop(elem);
         }
@@ -377,6 +446,7 @@ where
             let layout = Layout::array::<*mut u8>(elemn).unwrap();
             alloc::dealloc(self.elems as *mut u8, layout);
         }
+        */
     }
 }
 
@@ -387,9 +457,8 @@ pub struct Slice<'a, V> {
     typ: PhantomData<&'a V>,
 }
 
+/*
 impl<'a, V> Iterator for Slice<'a, V>
-where
-    V: Facet<'static>,
 {
     type Item = &'a V;
 
@@ -417,8 +486,6 @@ pub struct SliceMut<'a, V> {
 }
 
 impl<'a, V> Iterator for SliceMut<'a, V>
-where
-    V: Facet<'static>,
 {
     type Item = &'a mut V;
 
@@ -440,16 +507,12 @@ where
 
 /// An iterator over all elements of the `MultiArrayList`.
 pub struct Iter<'a, T>
-where
-    T: Facet<'static>,
 {
     array: &'a MultiArrayList<T>,
     pos: usize,
 }
 
 impl<'a, T> Iterator for Iter<'a, T>
-where
-    T: Facet<'static>,
 {
     type Item = IterRef<'a, T>;
 
@@ -481,8 +544,6 @@ where
 ///
 /// Use [`get(field)`][`IterRef::get`] to access a single field.
 pub struct IterRef<'a, T>
-where
-    T: Facet<'static>,
 {
     ptr: &'a [*const u8],
     idx: usize,
@@ -490,8 +551,6 @@ where
 }
 
 impl<'a, T> IterRef<'a, T>
-where
-    T: Facet<'static>,
 {
     /// Get a specified field of `T`.
     ///
@@ -527,19 +586,19 @@ where
         panic!("unknown item name {}", name);
     }
 }
+*/
 
 #[cfg(test)]
 mod test {
     use super::*;
     use std::mem;
 
-    #[derive(Facet)]
+    #[derive(Debug, PartialEq, Eq)]
     struct Point {
         x: i32,
         y: i32,
     }
 
-    #[derive(Facet)]
     #[repr(u8)]
     #[allow(dead_code)]
     enum Random {
@@ -559,14 +618,46 @@ mod test {
     }
 
     #[test]
+    fn push() {
+        let mut list = MultiArrayList::<Point>::new();
+        assert_eq!(0, list.len());
+        assert_eq!(0, list.capacity());
+
+        let p1 = Point { x: 2, y: 8 };
+        list.push(p1);
+        assert_eq!(1, list.len());
+        assert!(0 < list.capacity());
+    }
+
+    #[test]
+    fn pop() {
+        let mut list = MultiArrayList::<Point>::new();
+        assert_eq!(0, list.len());
+        assert_eq!(0, list.capacity());
+
+        let p1 = Point { x: 2, y: 8 };
+        list.push(p1);
+        assert_eq!(1, list.len());
+        assert!(0 < list.capacity());
+
+        let p2 = list.pop().unwrap();
+        assert_eq!(0, list.len());
+        assert_eq!(&Point { x: 2, y: 8 }, &*p2);
+    }
+
+    /*
+    #[test]
     #[should_panic = "structs"]
     fn struct_only() {
         let _m = MultiArrayList::<Random>::new();
     }
+    */
 
+    /*
     #[test]
     #[should_panic = "structs"]
     fn not_empty() {
         let _m = MultiArrayList::<()>::new();
     }
+    */
 }
