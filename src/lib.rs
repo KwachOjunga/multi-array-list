@@ -412,13 +412,25 @@ where
             return;
         }
 
-        /*
-        unsafe {
-            for (idx, field) in Self::fields().iter().enumerate() {
-                let field_layout = sized_layout!(field.shape());
+        let fields = const {
+            let fields = Self::fields();
+            let mut new_fields = [0; MAX_FIELDS];
 
-                let element_size = field_layout.size();
-                let align = field_layout.align();
+            let mut i = 0;
+            while i < fields.len() {
+                let field = &fields[i];
+                let field_info = field.ty.info();
+                let element_size = field_info.size.unwrap();
+                new_fields[i] = element_size;
+                i += 1;
+            }
+
+            new_fields
+        };
+
+        unsafe {
+            for (idx, &element_size) in fields[0..Self::field_count()].iter().enumerate() {
+                let align = 1;
                 let old_array_size = element_size * cur_cap;
                 let new_array_size = element_size * len;
 
@@ -434,7 +446,6 @@ where
         }
 
         self.cap = len;
-        */
     }
 }
 
@@ -443,21 +454,17 @@ where
     T: 'static,
 {
     fn drop(&mut self) {
-        //while let Some(elem) = self.pop() {
-            //drop(elem);
-        //}
-
-        /*
-        let fields = Self::fields();
+        while let Some(elem) = self.pop() {
+            drop(elem);
+        }
 
         unsafe {
             self.shrink_to_fit();
 
-            let elemn = fields.len();
+            let elemn = Self::field_count();
             let layout = Layout::array::<*mut u8>(elemn).unwrap();
             alloc::dealloc(self.elems as *mut u8, layout);
         }
-        */
     }
 }
 

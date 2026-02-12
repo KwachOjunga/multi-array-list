@@ -75,7 +75,6 @@ fn monster() {
     assert_eq!(2, monsters.len());
     assert_eq!(2, monsters.capacity());
 
-    /*
     let m = monsters.pop();
     assert_eq!(Some(&m2), m.as_deref());
     assert_eq!(1, monsters.len());
@@ -93,7 +92,6 @@ fn monster() {
     let m = monsters.pop();
     assert_eq!(None, m);
     assert_eq!(1, monsters.capacity());
-    */
 }
 
 #[test]
