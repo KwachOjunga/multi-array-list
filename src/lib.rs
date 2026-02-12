@@ -16,14 +16,11 @@
 //! # Example
 //! ```rust
 //! # use multi_array_list::MultiArrayList;
-//! #[derive(Clone)]
 //! struct Pizza {
 //!     radius: u32,
 //!     toppings: Vec<Topping>,
 //! }
 //!
-//! #[derive(Clone, Copy)]
-//! #[repr(u8)]
 //! enum Topping {
 //!     Tomato,
 //!     Mozzarella,
