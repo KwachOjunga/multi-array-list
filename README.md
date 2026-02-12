@@ -18,15 +18,14 @@ _inspired by [Zig's `MultiArrayList`](https://ziglang.org/documentation/master/s
 # Example
 ```rust
 use multi_array_list::MultiArrayList;
-use facet::Facet;
 
-#[derive(Facet, Clone)]
+#[derive(Clone)]
 struct Pizza {
     radius: u32,
     toppings: Vec<Topping>,
 }
 
-#[derive(Facet, Clone, Copy)]
+#[derive(Clone, Copy)]
 #[repr(u8)]
 enum Topping {
     Tomato,
@@ -48,7 +47,7 @@ let napoli = Pizza {
 };
 order.push(napoli);
 
-for topping in order.items_mut::<Vec<Topping>>("toppings") {
+for topping in order.items_mut::<"toppings", Vec<Topping>>() {
     topping.push(Topping::Mozzarella);
 }
 ```
