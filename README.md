@@ -1,6 +1,6 @@
 # `MultiArrayList`
 
-**Experimental**: Only a small subset of a the array list API is implemented.
+**Experimental**: Only a small subset of the array list API is implemented.
 
 ---
 
