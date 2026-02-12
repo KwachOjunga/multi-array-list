@@ -253,3 +253,18 @@ fn mutable() {
         assert!(toppings.contains(&Topping::Mozzarella));
     }
 }
+
+#[test]
+fn bigger_alignment() {
+    #[derive(Debug, PartialEq, Eq)]
+    struct Integer {
+        x: u128,
+    }
+
+    let mut numbers = MultiArrayList::<Integer>::new();
+
+    let fortytwo = Integer { x: 42 };
+    numbers.push(fortytwo);
+
+    assert_eq!(Some(&Integer { x: 42 }), numbers.pop().as_deref());
+}
