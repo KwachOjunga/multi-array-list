@@ -255,9 +255,6 @@ where
             let wip_ptr: *mut u8 = wip.cast();
 
             for (&field_layout, elem) in fields.iter().zip(elem_ptrs) {
-                //let shape = field.shape();
-                //let field_layout = sized_layout!(field.shape());
-
                 let offset = field_layout.0;
                 let size = field_layout.1;
                 let field_elem = elem.offset((size * idx) as isize);
