@@ -269,6 +269,9 @@ where
         };
 
         self.len -= 1;
+
+        // SAFETY: We initialized all fields at their correct offset and size
+        // based on values we previously copied into our element array.
         unsafe { Some(wip.assume_init()) }
     }
 
