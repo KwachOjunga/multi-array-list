@@ -399,7 +399,6 @@ where
         self.cap = new_cap;
     }
 
-    /*
     /// Shrinks the capacity of the vector as much as possible.
     pub fn shrink_to_fit(&mut self) {
         let cur_cap = self.capacity();
@@ -408,6 +407,7 @@ where
             return;
         }
 
+        /*
         unsafe {
             for (idx, field) in Self::fields().iter().enumerate() {
                 let field_layout = sized_layout!(field.shape());
@@ -429,8 +429,8 @@ where
         }
 
         self.cap = len;
+        */
     }
-    */
 }
 
 impl<T> Drop for MultiArrayList<T>
@@ -438,9 +438,9 @@ where
     T: 'static,
 {
     fn drop(&mut self) {
-        while let Some(elem) = self.pop() {
-            drop(elem);
-        }
+        //while let Some(elem) = self.pop() {
+            //drop(elem);
+        //}
 
         /*
         let fields = Self::fields();
