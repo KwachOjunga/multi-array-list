@@ -76,6 +76,8 @@ const MAX_FIELDS: usize = 8;
 /// The primary API for accessing fields is the [`items(name)`][`MultiArrayList::items()`] function.
 #[derive(Debug)]
 pub struct MultiArrayList<T>
+where
+    T: 'static,
 {
     elems: *mut *mut u8,
     cap: usize,
@@ -426,13 +428,15 @@ where
 }
 
 impl<T> Drop for MultiArrayList<T>
+where
+    T: 'static,
 {
     fn drop(&mut self) {
-        /*
         while let Some(elem) = self.pop() {
             drop(elem);
         }
 
+        /*
         let fields = Self::fields();
 
         unsafe {
