@@ -44,11 +44,14 @@
 //! };
 //! order.push(napoli);
 //!
-//! for topping in order.items_mut::<1, Vec<Topping>>() {
+//! for topping in order.items_mut::<"toppings", Vec<Topping>>() {
 //!     topping.push(Topping::Mozzarella);
 //! }
 //! ```
+#![allow(incomplete_features)]
 #![feature(type_info)]
+#![feature(unsized_const_params)]
+#![feature(adt_const_params)]
 #![warn(missing_docs)]
 
 use std::alloc::{self, Layout};
@@ -289,25 +292,40 @@ where
         }
     }
 
+    const fn get_field_by_name<const NAME: &'static str, V>() -> (usize, usize) {
+        let mut idx = 0;
+        while idx < Self::fields().len() {
+            let field = &Self::fields()[idx];
+            if field.name.eq_ignore_ascii_case(NAME) {
+                break;
+            }
+            idx += 1
+        }
+
+        if idx == Self::fields().len() {
+            panic!("unknown item name");
+        }
+
+        let elem_size = mem::size_of::<V>();
+        assert!(idx < Self::fields().len());
+        let field = &Self::fields()[idx];
+        let field_ty = field.ty.info();
+        assert!(elem_size == field_ty.size.unwrap());
+        (idx, elem_size)
+    }
+
     /// Get an iterator of values for a specified field.
     ///
     /// # Panics
     ///
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
-    pub fn items<'a, const IDX: usize, V>(&'a self) -> Slice<'a, V> {
-        let elem_size = const {
-            let elem_size = mem::size_of::<V>();
-            assert!(IDX < Self::fields().len());
-            let field = &Self::fields()[IDX];
-            let field_ty = field.ty.info();
-            assert!(elem_size == field_ty.size.unwrap());
-            elem_size
-        };
+    pub fn items<'a, const NAME: &'static str, V>(&'a self) -> Slice<'a, V> {
+        let (idx, elem_size) = const { Self::get_field_by_name::<NAME, V>() };
 
         unsafe {
             let elem_ptrs = self.elem_ptrs();
-            let ptr = elem_ptrs[IDX];
+            let ptr = elem_ptrs[idx];
             let end = ptr.offset((self.len * elem_size) as isize);
 
             return Slice {
@@ -324,19 +342,12 @@ where
     ///
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
-    pub fn items_mut<'a, const IDX: usize, V>(&'a mut self) -> SliceMut<'a, V> {
-        let elem_size = const {
-            let elem_size = mem::size_of::<V>();
-            assert!(IDX < Self::fields().len());
-            let field = &Self::fields()[IDX];
-            let field_ty = field.ty.info();
-            assert!(elem_size == field_ty.size.unwrap());
-            elem_size
-        };
+    pub fn items_mut<'a, const NAME: &'static str, V>(&'a mut self) -> SliceMut<'a, V> {
+        let (idx, elem_size) = const { Self::get_field_by_name::<NAME, V>() };
 
         unsafe {
             let elem_ptrs = self.elem_ptrs_mut();
-            let ptr = elem_ptrs[IDX];
+            let ptr = elem_ptrs[idx];
             let end = ptr.offset((self.len * elem_size) as isize);
 
             return SliceMut {
@@ -554,18 +565,11 @@ impl<'a, T> IterRef<'a, T> {
     ///
     /// * Panics if the requested field does not exit.
     /// * Panics if the requested type does not match the found field.
-    pub fn get<const IDX: usize, V>(&self) -> &V {
-        let elem_size = const {
-            let elem_size = mem::size_of::<V>();
-            assert!(IDX < MultiArrayList::<T>::fields().len());
-            let field = &MultiArrayList::<T>::fields()[IDX];
-            let field_ty = field.ty.info();
-            assert!(elem_size == field_ty.size.unwrap());
-            elem_size
-        };
+    pub fn get<const NAME: &'static str, V>(&self) -> &V {
+        let (idx, elem_size) = const { MultiArrayList::<T>::get_field_by_name::<NAME, V>() };
 
         unsafe {
-            let ptr = self.ptr[IDX].offset((self.idx * elem_size) as isize);
+            let ptr = self.ptr[idx].offset((self.idx * elem_size) as isize);
             let slice: &[u8] = slice::from_raw_parts(ptr, elem_size);
             let val = mem::transmute_copy::<&[u8], &V>(&slice);
             return val;

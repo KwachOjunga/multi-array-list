@@ -154,16 +154,16 @@ fn items() {
     });
     assert_eq!(4, points.len());
 
-    let point_x = points.items::<0, i32>();
+    let point_x = points.items::<"x", i32>();
     for (xval, exp) in point_x.zip(1..) {
         assert_eq!(exp, *xval);
         assert!(exp <= 4);
     }
 
-    let point_x = points.items::<2, Vec<u32>>();
+    let costs = points.items::<"cost", Vec<u32>>();
 
     let start = 17;
-    for (idx, cost) in point_x.enumerate() {
+    for (idx, cost) in costs.enumerate() {
         assert_eq!(idx + 1, cost.len());
         for (&c, exp) in cost.iter().zip(start..) {
             assert_eq!(exp, c);
@@ -186,8 +186,8 @@ fn iter() {
     let it = points.iter();
 
     for (pt, exp) in it.zip(1..) {
-        assert_eq!(exp, *pt.get::<0, _>());
-        assert_eq!(0, *pt.get::<1, _>());
+        assert_eq!(exp, *pt.get::<"x", _>());
+        assert_eq!(0, *pt.get::<"y", _>());
     }
 }
 
@@ -219,11 +219,11 @@ fn cheese() {
     cheeses.push(Cheese::new("brie"));
 
     for cheese in cheeses.iter() {
-        let name = cheese.get::<3, String>();
+        let name = cheese.get::<"name", String>();
         assert!(!name.is_empty());
     }
 
-    for cheese_name in cheeses.items::<3, String>() {
+    for cheese_name in cheeses.items::<"name", String>() {
         assert!(!cheese_name.is_empty());
     }
 }
@@ -244,12 +244,12 @@ fn mutable() {
     };
     order.push(napoli);
 
-    for toppings in order.items_mut::<1, Vec<Topping>>() {
+    for toppings in order.items_mut::<"toppings", Vec<Topping>>() {
         toppings.push(Topping::Mozzarella);
     }
 
     for item in order.iter() {
-        let toppings = item.get::<1, Vec<Topping>>();
+        let toppings = item.get::<"toppings", Vec<Topping>>();
         assert!(toppings.contains(&Topping::Mozzarella));
     }
 }
