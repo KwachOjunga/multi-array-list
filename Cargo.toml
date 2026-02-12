@@ -7,3 +7,6 @@ description = "A `MultiArrayList` stores a list of a struct."
 license = "MIT"
 
 [dependencies]
+
+[dev-dependencies]
+cap = { version = "0.1.2", features = ["stats"] }
